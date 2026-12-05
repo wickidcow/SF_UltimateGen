@@ -22,6 +22,7 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.entity.EnderCrystal;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /** Disposable Paper-only probe. Never packaged inside the addon. */
@@ -76,7 +77,7 @@ public final class RuntimeProbe extends JavaPlugin {
         }
     }
 
-    private void exercise(World world) {
+    private void exercise(World world) throws Exception {
         Location storage = at(world, 0, 72);
         SlimefunBlockData storageData = place(storage, PHI);
         EnergyNetComponent capacitor = (EnergyNetComponent) item(PHI);
@@ -170,6 +171,33 @@ public final class RuntimeProbe extends JavaPlugin {
         }
         base.getBlock().setType(item(BASE).getItem().getType(), false);
         check(output(modular, ender, enderData) == 256, "Restored module failed to resume");
+        at(world, 6, 73).getBlock().setType(Material.OBSIDIAN, false);
+        Location socket = new Location(world, 4102.5, 74, 4096.5);
+        EnderCrystal firstCrystal = world.spawn(socket, EnderCrystal.class);
+        check(output(modular, ender, enderData) == 256, "Unlinked crystal provided a bonus");
+        check("BOUND".equals(bindCrystal(modular, ender, enderData, firstCrystal)),
+                "Live crystal association failed");
+        check("ALREADY_BOUND".equals(bindCrystal(modular, ender, enderData, firstCrystal)),
+                "Repeated binding was not idempotent");
+        check(output(modular, ender, enderData) == 512, "Bound crystal failed to double generation");
+        modular.setCharge(ender, 14_080L, enderData);
+        check(output(modular, ender, enderData) == 256, "Crystal bonus exceeded buffer room");
+        modular.setCharge(ender, 14_336L, enderData);
+        check(output(modular, ender, enderData) == 0, "Full buffer produced a crystal bonus");
+        modular.setCharge(ender, 0L, enderData);
+        EnderCrystal replacement = world.spawn(socket, EnderCrystal.class);
+        check("OCCUPIED".equals(bindCrystal(modular, ender, enderData, replacement)),
+                "Multiple active crystals were accepted");
+        firstCrystal.remove();
+        check(output(modular, ender, enderData) == 256, "Removed crystal still provided a bonus");
+        check("BOUND".equals(bindCrystal(modular, ender, enderData, replacement)),
+                "Stale association prevented replacement");
+        check(output(modular, ender, enderData) == 512, "Replacement crystal bonus missing");
+        enderData.setData("sfug-crystal-link", "invalid");
+        check(output(modular, ender, enderData) == 256, "Malformed link provided a bonus");
+        check("BOUND".equals(bindCrystal(modular, ender, enderData, replacement)),
+                "Malformed link prevented explicit replacement");
+        check(activeCrystal(modular, ender, enderData), "Replacement binding is not active");
 
         Location star = at(world, 8, 72);
         SlimefunBlockData starData = place(star, "SFUG_NETHER_STAR_GENERATOR");
@@ -255,6 +283,22 @@ public final class RuntimeProbe extends JavaPlugin {
         }
     }
 
+    private static String bindCrystal(EnergyNetProvider provider, Location location,
+                                      ASlimefunDataContainer data, EnderCrystal crystal) throws Exception {
+        var method = provider.getClass().getDeclaredMethod("bindCrystal", Location.class,
+                ASlimefunDataContainer.class, EnderCrystal.class);
+        method.setAccessible(true);
+        return method.invoke(provider, location, data, crystal).toString();
+    }
+
+    private static boolean activeCrystal(EnergyNetProvider provider, Location location,
+                                         ASlimefunDataContainer data) throws Exception {
+        var method = provider.getClass().getDeclaredMethod("hasActiveCrystal", Location.class,
+                ASlimefunDataContainer.class);
+        method.setAccessible(true);
+        return (boolean) method.invoke(provider, location, data);
+    }
+
     private void verifyRestart(World world, int attempt) {
         try {
             Location storage = at(world, 0, 72);
@@ -264,7 +308,13 @@ public final class RuntimeProbe extends JavaPlugin {
             SlimefunBlockData dragonData = StorageCacheUtils.getBlock(dragon);
             SlimefunBlockData extractorData = StorageCacheUtils.getBlock(extractor);
             SlimefunBlockData lavaData = StorageCacheUtils.getBlock(at(world, 14, 72));
-            if (!ready(storageData) || !ready(dragonData) || !ready(extractorData) || !ready(lavaData)) {
+            Location ender = at(world, 6, 72);
+            SlimefunBlockData enderData = StorageCacheUtils.getBlock(ender);
+            SlimefunBlockData baseData = StorageCacheUtils.getBlock(at(world, 6, 71));
+            SlimefunBlockData stabilizerData = StorageCacheUtils.getBlock(at(world, 6, 70));
+            if (!ready(storageData) || !ready(dragonData) || !ready(extractorData) || !ready(lavaData)
+                    || !ready(enderData) || !ready(baseData) || !ready(stabilizerData)
+                    || !activeCrystal((EnergyNetProvider) item(ENDER), ender, enderData)) {
                 check(attempt < 100, "Persisted fixture data did not finish loading");
                 Bukkit.getScheduler().runTaskLater(this, () -> verifyRestart(world, attempt + 1), 2L);
                 return;
@@ -286,6 +336,8 @@ public final class RuntimeProbe extends JavaPlugin {
                     "Restart lost extra-slot fuel");
             check(amount(lavaMenu, 53) == 1 && lavaMenu.getItemInSlot(53).getType() == Material.BUCKET,
                     "Restart lost extra-slot byproduct");
+            check(activeCrystal((EnergyNetProvider) item(ENDER), ender, enderData),
+                    "Persisted crystal association was not restored");
             pass("restart");
         } catch (Throwable failure) {
             fail("restart", failure);

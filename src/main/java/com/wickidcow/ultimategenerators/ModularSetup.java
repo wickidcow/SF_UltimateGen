@@ -11,6 +11,7 @@ import org.bukkit.inventory.ItemStack;
 
 /** Bounded, fuel-powered modular generator previews. */
 final class ModularSetup {
+    private static final String REGULATOR = "SFUG_MODULAR_GENERATOR_REGULATOR";
     private static final String ENDER_LUMP = "SFUG_ENDER_LUMP_4";
     private static final String RUNE = "SFUG_RUNE_COMPLEX_ENDER";
     private static final String BASE = "SFUG_ENDER_CRYSTAL_GENERATOR_BASE";
@@ -25,7 +26,8 @@ final class ModularSetup {
     private ModularSetup() {}
 
     static List<String> itemIds() {
-        return List.of(ENDER_LUMP, RUNE, BASE, STABILIZER, ENDER, ALLOY, GLASS, RAINBOW);
+        return List.of(ENDER_LUMP, RUNE, BASE, STABILIZER, ENDER, ALLOY, GLASS, RAINBOW,
+                REGULATOR, CrystalEnhancerListener.ID);
     }
 
     static void register(UltimateGenerators addon, GuideGroups groups) {
@@ -43,6 +45,25 @@ final class ModularSetup {
                     SlimefunItems.MAGIC_LUMP_3, item(Material.END_CRYSTAL), SlimefunItems.MAGIC_LUMP_3,
                     lump, SlimefunItems.MAGIC_LUMP_3, lump
                 });
+        SlimefunItemStack regulator = component(addon, groups.components(), REGULATOR,
+                Material.COMPARATOR, "&6Modular Generator Regulator", "&7Component for controlled crystal enhancement",
+                new ItemStack[] {
+                    SlimefunItems.REINFORCED_PLATE, SlimefunItems.ADVANCED_CIRCUIT_BOARD, SlimefunItems.REINFORCED_PLATE,
+                    SlimefunItems.COBALT_INGOT, SlimefunItems.ENERGY_REGULATOR, SlimefunItems.COBALT_INGOT,
+                    SlimefunItems.REINFORCED_PLATE, SlimefunItems.ADVANCED_CIRCUIT_BOARD, SlimefunItems.REINFORCED_PLATE
+                });
+        SlimefunItemStack enhancer = new SlimefunItemStack(CrystalEnhancerListener.ID, Material.AMETHYST_SHARD,
+                "&dEnder Crystal Enhancer", "&7Right-click a crystal on the obsidian socket",
+                "&7One active crystal per complete generator",
+                "&7Adds 512 J/s while burning fuel; cannot be used in the End");
+        new SlimefunItem(groups.components(), enhancer, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[] {
+                SlimefunItems.HARDENED_GLASS, lump, SlimefunItems.HARDENED_GLASS,
+                lump, regulator, lump,
+                SlimefunItems.HARDENED_GLASS, item(Material.AMETHYST_SHARD), SlimefunItems.HARDENED_GLASS
+        }).register(addon);
+        CrystalBinding binding = new CrystalBinding(addon);
+        addon.getServer().getPluginManager().registerEvents(new CrystalEnhancerListener(), addon);
+
         SlimefunItemStack base = component(addon, groups.modular(), BASE,
                 Material.END_STONE_BRICKS, "&dEnder Crystal Generator Base",
                 "&7Place directly underneath the Ender Crystal Generator",
@@ -62,12 +83,12 @@ final class ModularSetup {
         SlimefunItemStack ender = generator(ENDER, Material.PURPLE_STAINED_GLASS,
                 "&dEnder Crystal Generator", ENDER_SPEC, "Complex Ender Rune",
                 "&7Structure: generator, base, stabilizer (top to bottom)",
-                "&7Returns a Stone Chunk; no live crystal required in this preview");
-        new ModularFuelGenerator(groups.modular(), ender, new ItemStack[] {
+                "&7Optional linked crystal doubles output to 1024 J/s; returns Stone Chunk");
+        new CrystalFuelGenerator(groups.modular(), ender, new ItemStack[] {
                 lump, SlimefunItems.REINFORCED_PLATE, lump,
                 stabilizer, item(Material.END_CRYSTAL), stabilizer,
                 SlimefunItems.ADVANCED_CIRCUIT_BOARD, base, SlimefunItems.ADVANCED_CIRCUIT_BOARD
-        }, ENDER_SPEC, rune, SlimefunItems.STONE_CHUNK, ModuleLayout.ENDER).register(addon);
+        }, ENDER_SPEC, rune, SlimefunItems.STONE_CHUNK, binding).register(addon);
 
         SlimefunItemStack alloy = component(addon, groups.components(), ALLOY, Material.COPPER_INGOT,
                 "&dRainbow Alloy", "&7Fuel and crafting ingredient for the Rainbow Reactor",

@@ -10,7 +10,7 @@ import org.bukkit.Location;
 import org.bukkit.inventory.ItemStack;
 
 /** Validates only the fixed column of cached Slimefun blocks before progressing native fuel. */
-final class ModularFuelGenerator extends FuelGenerator {
+class ModularFuelGenerator extends FuelGenerator {
     private final ModuleLayout layout;
 
     ModularFuelGenerator(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe,
@@ -21,19 +21,30 @@ final class ModularFuelGenerator extends FuelGenerator {
 
     @Override
     public int getGeneratedOutput(Location location, ASlimefunDataContainer data) {
+        if (data == null || !data.isDataLoaded() || data.isPendingRemove()
+                || !getId().equals(data.getSfId()) || !hasStructure(location)) {
+            return 0;
+        }
+        return super.getGeneratedOutput(location, data);
+    }
+
+    final boolean hasStructure(Location location) {
         var scheduler = Slimefun.getSchedulerService();
         if (!scheduler.isOwnedByCurrentRegion(location)) {
-            return 0;
+            return false;
         }
         var world = location.getWorld();
         if (world == null || !world.isChunkLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4)) {
-            return 0;
+            return false;
+        }
+        if (location.getBlock().getType() != getItem().getType()) {
+            return false;
         }
         // All offsets stay in the same loaded X/Z chunk. Compare actual block material
         // as well as cached identity, without loading chunks or scheduling extra work.
         Location probe = location.clone();
         int baseY = location.getBlockY();
-        if (!layout.isComplete(offset -> {
+        return layout.isComplete(offset -> {
             int y = baseY + offset;
             if (y < world.getMinHeight() || y >= world.getMaxHeight()) {
                 return null;
@@ -47,9 +58,6 @@ final class ModularFuelGenerator extends FuelGenerator {
             SlimefunItem item = SlimefunItem.getById(id);
             return item != null && !item.isDisabled()
                     && probe.getBlock().getType() == item.getItem().getType() ? id : null;
-        })) {
-            return 0;
-        }
-        return super.getGeneratedOutput(location, data);
+        });
     }
 }

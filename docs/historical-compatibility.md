@@ -23,13 +23,13 @@ This is a source-derived inventory of candidate identities, NOT an automatic mig
 | `DIESEL_REFINERY` | `SFUG_DIESEL_REFINERY` | Concept match only; recipe, material or state not certified |
 | `DRAGON_BREATH_GENERATOR` | `SFUG_DRAGON_BREATH_GENERATOR` | Concept match only; recipe, material or state not certified |
 | `ELECTRICITY_STORAGE_UNIT` | `SFUG_ELECTRICITY_STORAGE_UNIT` | Concept match only; recipe, material or state not certified |
-| `ENDER_CRYSTAL_ENHANCER` | None | Rewrite enhancer ID; live entity migration unresolved |
+| `ENDER_CRYSTAL_ENHANCER` | `SFUG_ENDER_CRYSTAL_ENHANCER` | New bounded UUID/token link; historical entities unresolved |
 | `ENDER_CRYSTAL_GENERATOR` | `SFUG_ENDER_CRYSTAL_GENERATOR` | Simplified preview; not equivalent |
 | `ENDER_CRYSTAL_GENERATOR_BASE` | `SFUG_ENDER_CRYSTAL_GENERATOR_BASE` | Simplified preview; not equivalent |
 | `ENDER_CRYSTAL_GENERATOR_STABILIZER` | `SFUG_ENDER_CRYSTAL_GENERATOR_STABILIZER` | Simplified preview; not equivalent |
 | `ENDER_LUMP_4` | `SFUG_ENDER_LUMP_4` | Concept match only; recipe, material or state not certified |
 | `ENDLESS_GENERATOR` | `SFUG_ENDLESS_GENERATOR` | Concept match only; recipe, material or state not certified |
-| `ENERGY_ACUMULATED_ENDER_CRYSTAL` | None | Original enhancer ID; live entity migration unresolved |
+| `ENERGY_ACUMULATED_ENDER_CRYSTAL` | `SFUG_ENDER_CRYSTAL_ENHANCER` | Historical name differs; live entity migration unresolved |
 | `ENLARGED_BIO_REACTOR` | `SFUG_ENLARGED_BIO_REACTOR` | New native 54-slot layout; historical menu migration unresolved |
 | `ENLARGED_COAL_GENERATOR` | `SFUG_ENLARGED_COAL_GENERATOR` | New native 54-slot layout; historical menu migration unresolved |
 | `ENLARGED_COMBUSTION_REACTOR` | `SFUG_ENLARGED_COMBUSTION_REACTOR` | New native 54-slot layout; historical menu migration unresolved |
@@ -44,7 +44,7 @@ This is a source-derived inventory of candidate identities, NOT an automatic mig
 | `LIQUID_STORAGE_EXPANSION` | `SFUG_LIQUID_STORAGE_EXPANSION` | Crafting component for enlarged generators; not migration certified |
 | `MAGNESIUM_GENERATOR` | None | Conflicts with native core identity; do not alias |
 | `MAGNESIUM_SALT` | None | Conflicts with native core identity; do not alias |
-| `MODULAR_GENERATOR_REGULATOR` | None | Modular feature pending |
+| `MODULAR_GENERATOR_REGULATOR` | `SFUG_MODULAR_GENERATOR_REGULATOR` | New crafting component; no migration alias |
 | `NETHER_STAR_GENERATOR` | `SFUG_NETHER_STAR_GENERATOR` | Original only; new recipe |
 | `NEUTRON_MODERATOR` | `SFUG_NEUTRON_MODERATOR` | Concept match only; recipe, material or state not certified |
 | `PHI_ELECTRICITY_STORAGE` | `SFUG_PHI_ELECTRICITY_STORAGE` | Concept match only; recipe, material or state not certified |
