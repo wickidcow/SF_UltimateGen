@@ -1,0 +1,45 @@
+# UltimateGenerators for Slimefun Legacy
+
+An independently implemented Java addon for [Slimefun Legacy](https://github.com/wickidcow/Slimefun-Legacy), maintained by wickidcow. **Development preview; not yet certified for production.**
+
+## Feature reference and provenance
+
+- Original concept: [UltimateGenerators by freeze-dolphin](https://github.com/freeze-dolphin/UltimateGenerators), source reference `22f013651ef97b6dd923151d5ad0079bada858f8` (2021-10-31).
+- Later feature reference: [UltimateGenerators2 by GuizhanCraft / ybw0014](https://github.com/GuizhanCraft/UltimateGenerators2), source reference `224257ae161106500dd6d69126215d8262c271c9` (2025-02-11).
+
+The original has an AGPL-3.0 license and a README distribution warning. The later repository is archived and has no license file at the inspected revision. This implementation does not import their source, translations, textures or binaries. Their generator concepts are credited; this repository retains its GPL-3.0 license.
+
+## First development milestone
+
+| ID | Item | Nominal operation |
+| --- | --- | --- |
+| SFUG_BIOFUEL_PELLET | Biofuel Pellet | Enhanced Crafting Table fuel |
+| SFUG_BIOFUEL_GENERATOR | Biofuel Generator | 12 J/Slimefun tick, 40-second fuel, 512 J buffer |
+| SFUG_DRAGON_BREATH_GENERATOR | Dragon Breath Generator | 18 J/Slimefun tick, 20-second fuel, 512 J buffer; returns an empty bottle |
+
+Rates and recipes are provisional for balance review. Generators use the core's fuel matching, inventory menus, cargo slots, energy buffer, and byproduct handling; no addon-owned repeating task, entity scan or chunk loading is introduced. English names are registered directly through SlimefunItemStack. There is no GuizhanLibPlugin, Kotlin, CS-CoreLib, upstream updater or telemetry dependency.
+
+New IDs are intentionally isolated until the old releases' actual IDs and persisted formats have been audited. **Do not replace an older UltimateGenerators installation with this preview**; no automatic migration is implemented.
+
+## Build and validation
+
+Java 25 toolchain, Java 21 output. Gradle 9.9.2 (same build generation as Legacy). CI compiles against the SHA-256-verified published Slimefun Legacy v4.1.83 jar with Paper 1.21.11 and 26.3 API lanes. To build locally, first obtain the official core jar and verify its digest:
+
+```bash
+mkdir -p .deps
+curl --fail --location --output .deps/Slimefun-Legacy.jar https://github.com/wickidcow/Slimefun-Legacy/releases/download/v4.1.83/Slimefun-Legacy4.1.83.jar
+echo '1be90c31dd69f42c3508e81b5575d38c57cdc12a9aa03923cf4d6774d1dc5f73  .deps/Slimefun-Legacy.jar' | sha256sum -c -
+gradle clean build
+```
+
+Use `-PpaperApiVersion=26.3.build.+` for the newer API compilation lane. The Paper API coordinates are moving snapshots/build selectors: compile evidence must record the resolved version, and a production release needs an exact tested server/core pair. The CI artifact is a standalone addon jar, not a shaded copy of Slimefun.
+
+## Next milestones
+
+1. Dedicated diesel and biofuel refinery chains with canonical outputs and blocked-output / restart tests.
+2. Capacitor progression and long-capacity validation; collision audit against all maintained addons.
+3. Quantum solar, reaction and modular generators with bounded work and explicit location ownership.
+4. Audit historical item IDs, research, block/menu persistence and migration before enabling legacy upgrade support.
+5. Real server tests for guide, fuel consumption, cargo, restart, blocked outputs and energy accounting; Paper/Purpur first, Folia and Leaf only after explicit scheduler/runtime evidence. Do not add to the official addon bundle until validated.
+
+Issues: https://github.com/wickidcow/SF_UltimateGen/issues
