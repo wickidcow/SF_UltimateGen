@@ -1,7 +1,7 @@
 package com.wickidcow.ultimategenerators;
 
 import com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils;
-import io.github.bakedlibs.dough.protection.Interaction;
+import io.github.thebusybiscuit.slimefun4.libraries.dough.protection.Interaction;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
 import org.bukkit.Location;
@@ -25,6 +25,10 @@ final class CrystalEnhancerListener implements Listener {
             return;
         }
         Player player = event.getPlayer();
+        var scheduler = Slimefun.getSchedulerService();
+        if (!scheduler.isOwnedByCurrentRegion(player) || !scheduler.isOwnedByCurrentRegion(crystal)) {
+            return;
+        }
         ItemStack held = player.getInventory().getItemInMainHand();
         SlimefunItem enhancer = SlimefunItem.getByItem(held);
         if (enhancer == null || !ID.equals(enhancer.getId())) {
@@ -32,10 +36,6 @@ final class CrystalEnhancerListener implements Listener {
         }
         event.setCancelled(true);
         if (!enhancer.canUse(player, true)) {
-            return;
-        }
-        var scheduler = Slimefun.getSchedulerService();
-        if (!scheduler.isOwnedByCurrentRegion(player) || !scheduler.isOwnedByCurrentRegion(crystal)) {
             return;
         }
         Location location = CrystalBinding.generatorBelow(crystal.getLocation());
@@ -60,17 +60,19 @@ final class CrystalEnhancerListener implements Listener {
             player.sendMessage("Crystal linking is unavailable because protection could not be checked.");
             return;
         }
+        ItemStack current = player.getInventory().getItemInMainHand();
+        if (SlimefunItem.getByItem(current) != enhancer || current.getAmount() < 1) {
+            return;
+        }
         switch (generator.bindCrystal(location, data, crystal)) {
             case BOUND -> {
-                // Recheck the held item before consumption; no asynchronous mutation of inventory.
-                ItemStack current = player.getInventory().getItemInMainHand();
-                if (SlimefunItem.getByItem(current) == enhancer && current.getAmount() > 0) {
-                    if (current.getAmount() == 1) {
-                        player.getInventory().setItemInMainHand(null);
-                    } else {
-                        current.setAmount(current.getAmount() - 1);
-                        player.getInventory().setItemInMainHand(current);
-                    }
+                // No callback or asynchronous work between binding and consumption.
+                if (current.getAmount() == 1) {
+                    player.getInventory().setItemInMainHand(null);
+                } else {
+                    ItemStack remainder = current.clone();
+                    remainder.setAmount(current.getAmount() - 1);
+                    player.getInventory().setItemInMainHand(remainder);
                 }
                 player.sendMessage("Ender Crystal linked. Bonus generation: 512 J/s while fueled.");
             }
