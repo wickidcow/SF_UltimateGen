@@ -32,7 +32,7 @@ echo '1be90c31dd69f42c3508e81b5575d38c57cdc12a9aa03923cf4d6774d1dc5f73  .deps/Sl
 gradle clean build
 ```
 
-Use `-PpaperApiVersion=26.3.build.+` for the newer API compilation lane. The Paper API coordinates are moving snapshots/build selectors: compile evidence must record the resolved version, and a production release needs an exact tested server/core pair. The CI artifact is a standalone addon jar, not a shaded copy of Slimefun.
+Use `-PpaperApiVersion=26.3.build.273-stable` for the newer API compilation lane. The 26.3 API build is pinned; the 1.21.11 coordinate remains a snapshot, so compile evidence must record the resolved version, and a production release needs an exact tested server/core pair. The CI artifact is a standalone addon jar, not a shaded copy of Slimefun.
 
 ## Next milestones
 

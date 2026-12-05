@@ -1,4 +1,5 @@
 import org.gradle.api.tasks.bundling.AbstractArchiveTask
+import org.gradle.api.attributes.java.TargetJvmVersion
 
 plugins {
     java
@@ -13,10 +14,16 @@ java {
 
 repositories {
     mavenCentral()
+    maven("https://libraries.minecraft.net/") {
+        content { includeGroup("com.mojang") }
+    }
     val paper = maven("https://repo.papermc.io/repository/maven-public/")
     exclusiveContent {
         forRepositories(paper)
-        filter { includeGroup("io.papermc.paper") }
+        filter {
+            includeGroup("io.papermc.paper")
+            includeGroup("net.md-5")
+        }
     }
 }
 
@@ -24,7 +31,12 @@ val paperApi = providers.gradleProperty("paperApiVersion").orElse("1.21.11-R0.1-
 val legacyJar = providers.gradleProperty("slimefunJar").orElse(".deps/Slimefun-Legacy.jar")
 
 dependencies {
-    compileOnly("io.papermc.paper:paper-api:${paperApi.get()}")
+    compileOnly("io.papermc.paper:paper-api:${paperApi.get()}") {
+        // The 26.x API itself uses Java 25; emitted addon bytecode remains Java 21.
+        if (paperApi.get().startsWith("26.")) {
+            attributes { attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 25) }
+        }
+    }
     compileOnly(files(legacyJar.get()))
     compileOnly("com.google.code.findbugs:jsr305:3.0.2")
     compileOnly("commons-lang:commons-lang:2.6")
