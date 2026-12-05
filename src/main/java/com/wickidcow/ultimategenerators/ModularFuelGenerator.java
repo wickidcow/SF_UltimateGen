@@ -22,22 +22,31 @@ final class ModularFuelGenerator extends FuelGenerator {
     @Override
     public int getGeneratedOutput(Location location, ASlimefunDataContainer data) {
         var scheduler = Slimefun.getSchedulerService();
-        if (scheduler.isFolia() && !scheduler.isOwnedByCurrentRegion(location)) {
+        if (!scheduler.isOwnedByCurrentRegion(location)) {
             return 0;
         }
-        // All offsets stay in the same X/Z chunk. Do not touch Bukkit world state,
-        // load chunks, request unloaded storage, scan entities, or schedule work here.
+        var world = location.getWorld();
+        if (world == null || !world.isChunkLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4)) {
+            return 0;
+        }
+        // All offsets stay in the same loaded X/Z chunk. Compare actual block material
+        // as well as cached identity, without loading chunks or scheduling extra work.
         Location probe = location.clone();
         int baseY = location.getBlockY();
         if (!layout.isComplete(offset -> {
-            probe.setY(baseY + offset);
+            int y = baseY + offset;
+            if (y < world.getMinHeight() || y >= world.getMaxHeight()) {
+                return null;
+            }
+            probe.setY(y);
             var module = StorageCacheUtils.getBlock(probe);
             if (module == null || !module.isDataLoaded() || module.isPendingRemove()) {
                 return null;
             }
             String id = module.getSfId();
             SlimefunItem item = SlimefunItem.getById(id);
-            return item != null && !item.isDisabled() ? id : null;
+            return item != null && !item.isDisabled()
+                    && probe.getBlock().getType() == item.getItem().getType() ? id : null;
         })) {
             return 0;
         }

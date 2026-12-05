@@ -70,6 +70,12 @@ The survival guide uses the native nested item group with five child categories:
 
 Only two or four loaded block-cache identities are inspected per generation call. Missing, unloaded, removed, disabled or incorrectly ordered modules pause native fuel processing. All locations share the generator's X/Z chunk; the code does not scan entities, force-load chunks, or create repeating tasks. Actual world/cache reconciliation, fuel pause/resume and region safety remain runtime gates. This preview deliberately does not reproduce the original live crystal enhancement, giant Rainbow enclosure, weather bonus or blast-resistant glass. Those are parity tasks, not implemented features. Recipes and rates are provisional.
 
+## Creative Endless Generator
+
+`SFUG_ENDLESS_GENERATOR` is registered with no survival crafting recipe and is hidden from the guide by default. The default configuration disables new power production. A server administrator must explicitly set `creative-endless-generator: true` and restart before distributing it. At redstone signal 0 it produces no power; each signal level contributes 256 J/Slimefun tick, up to 3,840 J/tick (nominal 7,680 J/s). The buffer is 3,840 J. Disabling production does not erase an existing stored charge.
+
+World access requires the owning scheduler context and an already loaded chunk. The generator has no repeating task and uses an inert obsidian shell. Modular generation now also verifies the actual physical module material alongside the cached identity, with same-chunk bounds and ownership checks.
+
 ## English language contract
 
 All addon-owned item names, descriptions, lore, guide labels, custom menus, recipe explanations, configuration comments/defaults, messages and console output must be written in clear English. Addon-owned text must not depend on a translation plugin or the server's locale. Native Slimefun and Minecraft interface text continues to follow their own language settings. Future optional translations must have complete English fallbacks; never change an item ID or rewrite stored player items just to translate display text.
@@ -87,13 +93,13 @@ echo '1be90c31dd69f42c3508e81b5575d38c57cdc12a9aa03923cf4d6774d1dc5f73  .deps/Sl
 gradle clean build
 ```
 
-Use `-PpaperApiVersion=26.3.build.273-stable` for the newer API compilation lane. The 26.3 API build is pinned; the 1.21.11 coordinate remains a snapshot, so compile evidence must record the resolved version, and a production release needs an exact tested server/core pair. The CI artifact is a standalone addon jar, not a shaded copy of Slimefun.
+Use `-PpaperApiVersion=26.3.build.273-stable` for the newer API compilation lane. The 26.3 API build is pinned; the 1.21.11 coordinate remains a snapshot, so compile evidence must record the resolved version, and a production release needs an exact tested server/core pair. The CI artifact is a standalone addon jar, not a shaded copy of Slimefun. A separate native smoke stage boots the pinned published core and exact addon jar twice in an isolated disposable server, checks registration and clean process exit, and preserves the exact server build and SHA-256 receipts plus both logs. It is a startup/restart check only, not a gameplay or migration test.
 
 ## Next milestones
 
 1. Validate the implemented diesel and biofuel refinery chains, including canonical outputs, blocked-output, cargo and restart tests.
 2. Validate the implemented battery, capacitor and long-capacity progression; test over-int charging/discharging, restart and third-party consumers. Audit IDs against all maintained addons.
-3. Validate Quantum Solar, Reaction Generator and Thermal Neutron Reactor. Test coolant depletion, explosion events, access-port transfer and output blockage on disposable worlds; audit region ownership. Validate the new modular column previews, then address remaining live crystal, Rainbow structure and Endless Generator parity with bounded work and explicit location ownership.
+3. Validate Quantum Solar, Reaction Generator and Thermal Neutron Reactor. Test coolant depletion, explosion events, access-port transfer and output blockage on disposable worlds; audit region ownership. Validate the new modular column previews, then address remaining live crystal and Rainbow structure parity, and validate the creative Endless Generator with bounded work and explicit location ownership.
 4. Audit historical item IDs, research, block/menu persistence and migration before enabling legacy upgrade support.
 5. Real server tests for guide, fuel consumption, cargo, restart, blocked outputs and energy accounting; Paper/Purpur first, Folia and Leaf only after explicit scheduler/runtime evidence. Do not add to the official addon bundle until validated.
 

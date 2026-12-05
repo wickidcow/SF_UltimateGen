@@ -13,14 +13,19 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
           - lane: paper-1.21.11
             api: 1.21.11-R0.1-SNAPSHOT
+            minecraft: '1.21.11'
+            server_build: ''
           - lane: paper-26.3
             api: 26.3.build.273-stable
+            minecraft: '26.3'
+            server_build: '273'
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
@@ -71,4 +76,32 @@ jobs:
         with:
           name: test-results-${{ matrix.lane }}
           path: build/test-results/test/TEST-*.xml
+          if-no-files-found: warn
+      - name: Verify runtime harness contracts
+        run: python3 -m unittest discover -s scripts -p 'test_paper_smoke.py' -v
+      - name: Set up native server Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.minecraft == '1.21.11' && '21' || '25' }}
+      - name: Boot exact addon and published core twice
+        env:
+          MINECRAFT_VERSION: ${{ matrix.minecraft }}
+          PAPER_BUILD: ${{ matrix.server_build }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ -n "$PAPER_BUILD" ]]; then args+=(--paper-build "$PAPER_BUILD"); fi
+          python3 scripts/paper_smoke.py --minecraft "$MINECRAFT_VERSION" "${args[@]}" \
+            --core .deps/Slimefun-Legacy.jar --addon dist/UltimateGenerators-0.1.0-SNAPSHOT-${{ matrix.lane }}.jar \
+            --work build/native-smoke
+      - name: Upload native runtime evidence
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: native-smoke-${{ matrix.lane }}
+          path: |
+            build/native-smoke/*.console.log
+            build/native-smoke/runtime-receipt.json
+            build/native-smoke/smoke-result.txt
           if-no-files-found: warn

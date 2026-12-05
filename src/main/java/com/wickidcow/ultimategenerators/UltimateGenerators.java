@@ -34,6 +34,7 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
         ids.addAll(StorageSetup.itemIds());
         ids.addAll(ReactorSetup.itemIds());
         ids.addAll(ModularSetup.itemIds());
+        ids.add(EndlessGenerator.ITEM_ID);
         if (new java.util.HashSet<>(ids).size() != ids.size()) {
             getLogger().severe("Duplicate item ID in UltimateGenerators catalogue. Addon disabled.");
             getServer().getPluginManager().disablePlugin(this);
@@ -47,6 +48,7 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
             }
         }
 
+        saveDefaultConfig();
         GuideGroups groups = GuideGroups.create(this);
 
         SlimefunItemStack pellet = new SlimefunItemStack(BIOFUEL, Material.PAPER,
@@ -81,9 +83,29 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
         StorageSetup.register(this, groups);
         ReactorSetup.register(this, groups);
         ModularSetup.register(this, groups);
+        EndlessGenerator.register(this, groups.generators(), getConfig().getBoolean("creative-endless-generator"));
+        reportRegistration(ids);
 
         getLogger().info("⚙ UltimateGenerators | Maintained by wickidcow");
         getLogger().info("◆ Report issues: " + getBugTrackerURL());
+    }
+
+    private void reportRegistration(java.util.List<String> ids) {
+        int registered = 0;
+        int enabled = 0;
+        for (String id : ids) {
+            SlimefunItem item = SlimefunItem.getById(id);
+            if (item != null && item.getAddon() == this) {
+                registered++;
+                if (!item.isDisabled()) {
+                    enabled++;
+                }
+            } else {
+                getLogger().warning("Missing or foreign item registration: " + id);
+            }
+        }
+        getLogger().info("Catalogue registration: " + registered + "/" + ids.size()
+                + " registered; " + enabled + "/" + ids.size() + " enabled");
     }
 
     private void registerRefiningChain(GuideGroups groups, SlimefunItemStack pellet) {

@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Boot only a disposable, localhost-bound Paper server twice and retain evidence."""
+import argparse
+import hashlib
+import json
+import pathlib
+import re
+import shutil
+import subprocess
+import time
+import urllib.request
+import zipfile
+
+USER_AGENT = "UltimateGenerators-CI/0.1 (https://github.com/wickidcow/SF_UltimateGen)"
+CORE_SHA256 = "1be90c31dd69f42c3508e81b5575d38c57cdc12a9aa03923cf4d6774d1dc5f73"
+EXPECTED_REGISTRATION = "Catalogue registration: 38/38 registered; 38/38 enabled"
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def fetch(url):
+    if not url.startswith("https://"):
+        raise RuntimeError("Refusing a non-HTTPS runtime download")
+    return urllib.request.urlopen(
+        urllib.request.Request(url, headers={"User-Agent": USER_AGENT}), timeout=120
+    )
+
+
+def choose_build(payload, pin=None):
+    if not isinstance(payload, list):
+        raise RuntimeError("Paper build manifest is not a list")
+    stable = [row for row in payload if row.get("channel") == "STABLE"]
+    if pin is not None:
+        stable = [row for row in stable if int(row["id"]) == pin]
+    if not stable:
+        raise RuntimeError("No matching stable Paper server build")
+    return max(stable, key=lambda row: int(row["id"]))
+
+
+def download_paper(directory, version, pin):
+    with fetch(f"https://fill.papermc.io/v3/projects/paper/versions/{version}/builds") as response:
+        build = choose_build(json.load(response), pin)
+    artifact = build["downloads"]["server:default"]
+    expected = artifact["checksums"]["sha256"].lower()
+    if re.fullmatch(r"[0-9a-f]{64}", expected) is None:
+        raise RuntimeError("Missing or malformed official Paper SHA-256")
+    target = directory / "paper.jar"
+    with fetch(artifact["url"]) as source, target.open("wb") as output:
+        shutil.copyfileobj(source, output)
+    actual = digest(target)
+    if actual != expected or not zipfile.is_zipfile(target):
+        raise RuntimeError("Paper download checksum or JAR validation failed")
+    return {"minecraft": version, "paper_build": build["id"], "paper_sha256": actual,
+            "paper_url": artifact["url"]}
+
+
+def read_log(path):
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+def validate_log(log):
+    for expected in ("Done (", "Enabling Slimefun v4.1.83", "Enabling UltimateGenerators v",
+                     EXPECTED_REGISTRATION, "Creative Endless Generator production: disabled",
+                     "Disabling UltimateGenerators v", "Disabling Slimefun v"):
+        if expected not in log:
+            raise RuntimeError("Missing runtime marker: " + expected)
+    forbidden = (
+        r"Error occurred while enabling (?:Slimefun|UltimateGenerators)",
+        r"Could not load .*?(?:Slimefun|UltimateGenerators)",
+        r"\[UltimateGenerators\].*?(?:Registering .* has failed|Missing or foreign item registration)",
+        r"/ERROR\].*?\[UltimateGenerators\]",
+        r"Exception in server tick loop",
+    )
+    for pattern in forbidden:
+        if re.search(pattern, log):
+            raise RuntimeError("Runtime failure marker: " + pattern)
+
+
+def boot(directory, label):
+    log = directory / f"{label}.console.log"
+    with log.open("wb") as stream:
+        process = subprocess.Popen(
+            ["java", "-Xms512M", "-Xmx2G", "-jar", "paper.jar", "--nogui"],
+            cwd=directory, stdin=subprocess.PIPE, stdout=stream, stderr=subprocess.STDOUT,
+        )
+        try:
+            deadline = time.monotonic() + 360
+            while True:
+                content = read_log(log)
+                if "Done (" in content:
+                    break
+                if process.poll() is not None or time.monotonic() >= deadline:
+                    raise RuntimeError(f"{label}: server did not reach Done")
+                if re.search(r"Error occurred while enabling (?:Slimefun|UltimateGenerators)", content):
+                    raise RuntimeError(f"{label}: plugin enable failure")
+                time.sleep(2)
+            process.stdin.write(b"stop\n")
+            process.stdin.flush()
+            if process.wait(timeout=90) != 0:
+                raise RuntimeError(f"{label}: nonzero process exit")
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+            process.stdin.close()
+    validate_log(read_log(log))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--minecraft", required=True, choices=("1.21.11", "26.3"))
+    parser.add_argument("--paper-build", type=int)
+    parser.add_argument("--core", type=pathlib.Path, required=True)
+    parser.add_argument("--addon", type=pathlib.Path, required=True)
+    parser.add_argument("--work", type=pathlib.Path, required=True)
+    args = parser.parse_args()
+    if args.work.exists():
+        raise RuntimeError("Smoke work directory must be new; refusing to reuse or delete server data")
+    if digest(args.core) != CORE_SHA256 or not zipfile.is_zipfile(args.addon):
+        raise RuntimeError("Unexpected core digest or invalid addon JAR")
+    directory = args.work.resolve()
+    directory.mkdir(parents=True)
+    plugins = directory / "plugins"
+    plugins.mkdir()
+    shutil.copyfile(args.core, plugins / "Slimefun-Legacy.jar")
+    shutil.copyfile(args.addon, plugins / "UltimateGenerators.jar")
+    (plugins / "bStats").mkdir()
+    (plugins / "bStats" / "config.yml").write_text("enabled: false\n", encoding="utf-8")
+    (directory / "eula.txt").write_text("eula=true\n", encoding="utf-8")
+    (directory / "server.properties").write_text(
+        "server-ip=127.0.0.1\nserver-port=25565\nonline-mode=false\n"
+        "level-name=smoke-world\nlevel-type=minecraft:flat\ngenerate-structures=false\n"
+        "max-players=1\nspawn-protection=0\nview-distance=2\nsimulation-distance=2\n"
+        "pause-when-empty-seconds=-1\nenable-query=false\nenable-rcon=false\n", encoding="utf-8")
+    receipt = download_paper(directory, args.minecraft, args.paper_build)
+    receipt.update(core_sha256=digest(args.core), addon_sha256=digest(args.addon))
+    (directory / "runtime-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+    boot(directory, "first")
+    boot(directory, "restart")
+    (directory / "smoke-result.txt").write_text(
+        "PASS: two real Paper boots, catalogue registration and clean process exit.\n"
+        "Scope: startup/restart only; no machine gameplay or migration exercised.\n", encoding="utf-8")
+    print((directory / "smoke-result.txt").read_text(), end="")
+
+
+if __name__ == "__main__":
+    main()
