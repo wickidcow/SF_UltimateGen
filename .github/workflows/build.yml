@@ -2,7 +2,7 @@ name: Build UltimateGenerators
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feat/legacy-generator-foundation']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -10,8 +10,14 @@ on:
 permissions:
   contents: read
 
+# For the active development branch use the push lane; still test outside contributors' PRs.
+concurrency:
+  group: sfug-build-${{ github.event_name }}-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: false
+
 jobs:
   build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || github.head_ref != 'feat/legacy-generator-foundation'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
