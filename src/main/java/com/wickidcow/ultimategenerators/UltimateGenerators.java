@@ -20,6 +20,8 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
     private static final String DIESEL_GENERATOR = "SFUG_DIESEL_GENERATOR";
     private static final String BIOFUEL = "SFUG_BIOFUEL_PELLET";
     private static final String BIO_GENERATOR = "SFUG_BIOFUEL_GENERATOR";
+    private static final String NETHER_STAR_GENERATOR = "SFUG_NETHER_STAR_GENERATOR";
+    private static final GeneratorSpec NETHER_STAR_SPEC = new GeneratorSpec(64, 1024, 120);
     private static final String DRAGON_GENERATOR = "SFUG_DRAGON_BREATH_GENERATOR";
     private static final GeneratorSpec BIO_SPEC = new GeneratorSpec(12, 512, 40);
     private static final GeneratorSpec DIESEL_SPEC = new GeneratorSpec(24, 1024, 45);
@@ -29,7 +31,7 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
     public void onEnable() {
         // Check the entire addon catalogue before registering any group or machine menu.
         java.util.List<String> ids = new java.util.ArrayList<>(java.util.List.of(
-                BIOFUEL, BIO_GENERATOR, DRAGON_GENERATOR,
+                BIOFUEL, BIO_GENERATOR, DRAGON_GENERATOR, NETHER_STAR_GENERATOR,
                 BIOMASS, BIOMASS_EXTRACTOR, BIO_REFINERY, DIESEL, DIESEL_REFINERY, DIESEL_GENERATOR));
         ids.addAll(StorageSetup.itemIds());
         ids.addAll(ReactorSetup.itemIds());
@@ -78,6 +80,16 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
                         SlimefunItems.REINFORCED_PLATE, SlimefunItems.ADVANCED_CIRCUIT_BOARD,
                         SlimefunItems.REINFORCED_PLATE
                 }, DRAGON_SPEC, item(Material.DRAGON_BREATH), item(Material.GLASS_BOTTLE)).register(this);
+
+        new FuelGenerator(groups.generators(),
+                generatorItem(NETHER_STAR_GENERATOR, Material.BLACK_TERRACOTTA,
+                        "&dNether Star Generator", NETHER_STAR_SPEC, "Nether Star", "None"),
+                new ItemStack[] {
+                        SlimefunItems.REINFORCED_PLATE, SlimefunItems.CARBONADO, SlimefunItems.REINFORCED_PLATE,
+                        SlimefunItems.HARDENED_GLASS, item(Material.NETHER_STAR), SlimefunItems.HARDENED_GLASS,
+                        SlimefunItems.ADVANCED_CIRCUIT_BOARD, SlimefunItems.BIG_CAPACITOR,
+                        SlimefunItems.ADVANCED_CIRCUIT_BOARD
+                }, NETHER_STAR_SPEC, item(Material.NETHER_STAR), null).register(this);
 
         registerRefiningChain(groups, pellet);
         StorageSetup.register(this, groups);

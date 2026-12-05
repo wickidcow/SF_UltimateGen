@@ -23,7 +23,7 @@ class PaperSmokeTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             validate_log(healthy + "\nSFUG_NATIVE_PROBE first PASS\nSFUG_NATIVE_PROBE first FAIL", "first")
         with self.assertRaises(RuntimeError):
-            validate_log(healthy.replace("38/38 registered", "37/38 registered"))
+            validate_log(healthy.replace("40/40 registered", "39/40 registered"))
         with self.assertRaises(RuntimeError):
             validate_log(healthy + "\nError occurred while enabling UltimateGenerators")
         with self.assertRaises(RuntimeError):

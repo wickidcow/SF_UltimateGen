@@ -51,9 +51,9 @@ The following features are implemented as development previews. Recipes, capacit
 | --- | --- |
 | 🌱 **Renewable fuels** | Biomass Extractor, Biofuel Refinery, Biofuel Generator |
 | 🛢️ **Industrial fuels** | Diesel Refinery, Diesel Generator, fuel components |
-| 🐉 **Special generators** | Dragon Breath Generator and Quantum Solar Generator |
+| 🐉 **Special generators** | Dragon Breath Generator, Nether Star Generator and Quantum Solar Generator |
 | ⚛️ **Nuclear technology** | Reaction Generator, Heavy Water Refining Machine and Thermal Neutron Reactor |
-| 🔋 **Electricity storage** | Eight storage tiers from Basic through Phi, with battery upgrades |
+| 🔋 **Electricity storage** | Eight storage tiers from Basic through Phi, with battery upgrades and glass transmitters |
 | 🌈 **Modular equipment** | Ender Crystal Generator and Rainbow Reactor previews |
 | 🛠️ **Creative utilities** | Admin-controlled Endless Generator, disabled by default |
 
@@ -150,6 +150,13 @@ The original has an AGPL-3.0 license and a README distribution warning. The late
 Rates and recipes are provisional for balance review. Generators use the core's fuel matching, inventory menus, cargo slots, energy buffer, and byproduct handling; no addon-owned repeating task, entity scan or chunk loading is introduced. English names are registered directly through SlimefunItemStack. Refineries use the core's AContainer processing and guide recipe display, rather than parallel machine implementations. The original manual Biofuel Pellet crafting recipe remains available. There is no GuizhanLibPlugin, Kotlin, CS-CoreLib, upstream updater or telemetry dependency.
 
 New IDs are intentionally isolated until the old releases' actual IDs and persisted formats have been audited. **Do not replace an older UltimateGenerators installation with this preview**; no automatic migration is implemented.
+
+## Additional original generator equipment
+
+- Nether Star Generator: nominal 128 J/s, 1,024 J buffer, 120 seconds per Nether Star (15,360 J total). Native fuel processing, no entity effect or coolant.
+- Glass Electricity Transmitter: native 16 J capacitor with a transparent cyan glass shell, four canonical blocks per recipe. It extends the native network without generating energy.
+
+Both use new SFUG item IDs. See the [historical compatibility audit](docs/historical-compatibility.md) for source-pinned identity differences and remaining features.
 
 ## Advanced energy equipment
 

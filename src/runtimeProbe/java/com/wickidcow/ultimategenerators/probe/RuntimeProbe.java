@@ -165,6 +165,34 @@ public final class RuntimeProbe extends JavaPlugin {
         base.getBlock().setType(item(BASE).getItem().getType(), false);
         check(output(modular, ender, enderData) == 256, "Restored module failed to resume");
 
+        Location star = at(world, 8, 72);
+        SlimefunBlockData starData = place(star, "SFUG_NETHER_STAR_GENERATOR");
+        BlockMenu starMenu = menu(starData);
+        EnergyNetProvider starProvider = (EnergyNetProvider) item("SFUG_NETHER_STAR_GENERATOR");
+        starMenu.replaceExistingItem(19, new ItemStack(Material.NETHER_STAR, 2));
+        check(output(starProvider, star, starData) == 0 && amount(starMenu, 19) == 1,
+                "Nether Star Generator must start one fuel operation");
+        long starEnergy = 0;
+        for (int i = 0; i < 240; i++) {
+            starEnergy += output(starProvider, star, starData);
+        }
+        check(starEnergy == 15_360L && amount(starMenu, 19) == 1,
+                "Nether Star Generator nominal fuel budget mismatch");
+        check(output(starProvider, star, starData) == 0, "Nether Star completion produced extra energy");
+
+        Location transmitter = at(world, 12, 72);
+        SlimefunItem glassItem = item("SFUG_GLASS_ELECTRICITY_TRANSMITTER");
+        SlimefunBlockData glassData = place(transmitter, glassItem.getId());
+        EnergyNetComponent glass = (EnergyNetComponent) glassItem;
+        check(glass.getCapacityLong() == 16 && glass.getEnergyComponentType()
+                == io.github.thebusybiscuit.slimefun4.core.networks.energy.EnergyNetComponentType.CAPACITOR,
+                "Glass transmitter is not a native 16 J capacitor");
+        ItemStack recipeOutput = glassItem.getRecipeOutput();
+        check(recipeOutput.getAmount() == 4 && SlimefunItem.getByItem(recipeOutput) == glassItem,
+                "Glass transmitter recipe must output four canonical items");
+        glass.setCharge(transmitter, 100L, glassData);
+        check(charge(glass, transmitter, glassData) == 16L, "Glass transmitter capacity exceeded");
+
         Location endless = at(world, 10, 72);
         SlimefunBlockData endlessData = place(endless, "SFUG_ENDLESS_GENERATOR");
         at(world, 11, 72).getBlock().setType(Material.REDSTONE_BLOCK, false);

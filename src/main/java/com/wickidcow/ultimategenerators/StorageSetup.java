@@ -5,6 +5,7 @@ import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
 import io.github.thebusybiscuit.slimefun4.implementation.SlimefunItems;
+import io.github.thebusybiscuit.slimefun4.implementation.items.electric.Capacitor;
 import io.github.thebusybiscuit.slimefun4.implementation.items.electric.generators.SolarGenerator;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,6 +19,7 @@ final class StorageSetup {
     private static final String ALPHA_BATTERY = "SFUG_ALPHA_BATTERY";
     private static final String BETA_BATTERY = "SFUG_BETA_BATTERY";
     private static final String GAMMA_BATTERY = "SFUG_GAMMA_BATTERY";
+    private static final String TRANSMITTER = "SFUG_GLASS_ELECTRICITY_TRANSMITTER";
     private static final String SOLAR = "SFUG_QUANTUM_SOLAR_GENERATOR";
     private static final int DAY_OUTPUT = 512;
     private static final int NIGHT_OUTPUT = 256;
@@ -26,7 +28,7 @@ final class StorageSetup {
 
     static List<String> itemIds() {
         List<String> ids = new ArrayList<>(List.of(
-                UNIT, ADVANCED_BATTERY, ALPHA_BATTERY, BETA_BATTERY, GAMMA_BATTERY, SOLAR));
+                UNIT, ADVANCED_BATTERY, ALPHA_BATTERY, BETA_BATTERY, GAMMA_BATTERY, SOLAR, TRANSMITTER));
         for (StorageTier tier : StorageTier.values()) {
             ids.add(tier.itemId());
         }
@@ -50,6 +52,20 @@ final class StorageSetup {
                 SlimefunItems.REDSTONE_ALLOY, SlimefunItems.ADVANCED_CIRCUIT_BOARD, SlimefunItems.REDSTONE_ALLOY,
                 SlimefunItems.REINFORCED_PLATE, advanced, SlimefunItems.REINFORCED_PLATE
         }).register(addon);
+
+        SlimefunItemStack transmitter = new SlimefunItemStack(TRANSMITTER, Material.CYAN_STAINED_GLASS,
+                "&bGlass Electricity Transmitter", "&7Extends a Slimefun energy network",
+                "&7Energy capacity: &e16 J", "&7No independent generation");
+        Capacitor glass = new Capacitor(groups.storage(), 16, transmitter,
+                RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[] {
+                    null, SlimefunItems.ALUMINUM_INGOT, null,
+                    SlimefunItems.ALUMINUM_INGOT, unit, SlimefunItems.ALUMINUM_INGOT,
+                    null, SlimefunItems.ALUMINUM_INGOT, null
+                });
+        ItemStack transmitterOutput = transmitter.clone();
+        transmitterOutput.setAmount(4);
+        glass.setRecipeOutput(transmitterOutput);
+        glass.register(addon);
 
         SlimefunItemStack[] batteries = {advanced, advanced, alpha, beta, gamma, gamma, gamma, gamma};
         Material[] shells = {Material.IRON_BLOCK, Material.COPPER_BLOCK, Material.GOLD_BLOCK,
