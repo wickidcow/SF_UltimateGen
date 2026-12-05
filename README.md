@@ -50,7 +50,7 @@ The following features are implemented as development previews. Recipes, capacit
 | Category | Equipment |
 | --- | --- |
 | 🌱 **Renewable fuels** | Biomass Extractor, Biofuel Refinery, Biofuel Generator |
-| 🛢️ **Industrial fuels** | Diesel Refinery, Diesel Generator, fuel components |
+| 🛢️ **Industrial fuels** | Diesel Refinery, Diesel Generator, fuel components and four enlarged native generators |
 | 🐉 **Special generators** | Dragon Breath Generator, Nether Star Generator and Quantum Solar Generator |
 | ⚛️ **Nuclear technology** | Reaction Generator, Heavy Water Refining Machine and Thermal Neutron Reactor |
 | 🔋 **Electricity storage** | Eight storage tiers from Basic through Phi, with battery upgrades and glass transmitters |
@@ -157,6 +157,19 @@ New IDs are intentionally isolated until the old releases' actual IDs and persis
 - Glass Electricity Transmitter: native 16 J capacitor with a transparent cyan glass shell, four canonical blocks per recipe. It extends the native network without generating energy.
 
 Both use new SFUG item IDs. See the [historical compatibility audit](docs/historical-compatibility.md) for source-pinned identity differences and remaining features.
+
+## Enlarged generators and storage components
+
+Solid Storage Expansion and Liquid Storage Expansion are crafting components used to upgrade existing native machines into four separate SFUG items. Every enlarged generator uses a 54-slot menu with six fuel slots and six byproduct slots instead of two each. Core-native fuel recipes, energy generation, output handling, cargo routing and break cleanup remain inherited. No independent ticking loop or storage database is introduced.
+
+| Generator | Nominal generation | Buffer |
+| --- | ---: | ---: |
+| Enlarged Coal Generator | 16 J/s | 256 J |
+| Enlarged Bio Reactor | 8 J/s | 512 J |
+| Enlarged Lava Generator | 20 J/s | 2,048 J |
+| Enlarged Combustion Reactor | 24 J/s | 1,024 J |
+
+The preview keeps native energy yield per fuel and increases the buffer to four times the corresponding base machine. These are provisional balance values. New native probe cases check the actual 54-slot preset, cargo slot mappings, blocked output, exact bucket return and extra-slot restart persistence. This does not yet exercise real cargo nodes or player clicks. No old placed machine is resized or converted.
 
 ## Advanced energy equipment
 

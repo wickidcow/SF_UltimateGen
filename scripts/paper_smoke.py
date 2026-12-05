@@ -13,7 +13,7 @@ import zipfile
 
 USER_AGENT = "UltimateGenerators-CI/0.1 (https://github.com/wickidcow/SF_UltimateGen)"
 CORE_SHA256 = "1be90c31dd69f42c3508e81b5575d38c57cdc12a9aa03923cf4d6774d1dc5f73"
-EXPECTED_REGISTRATION = "Catalogue registration: 40/40 registered; 40/40 enabled"
+EXPECTED_REGISTRATION = "Catalogue registration: 46/46 registered; 46/46 enabled"
 
 
 def digest(path):

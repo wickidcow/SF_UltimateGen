@@ -36,6 +36,7 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
         ids.addAll(StorageSetup.itemIds());
         ids.addAll(ReactorSetup.itemIds());
         ids.addAll(ModularSetup.itemIds());
+        ids.addAll(ExpandedGeneratorSetup.itemIds());
         ids.add(EndlessGenerator.ITEM_ID);
         if (new java.util.HashSet<>(ids).size() != ids.size()) {
             getLogger().severe("Duplicate item ID in UltimateGenerators catalogue. Addon disabled.");
@@ -95,6 +96,7 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
         StorageSetup.register(this, groups);
         ReactorSetup.register(this, groups);
         ModularSetup.register(this, groups);
+        ExpandedGeneratorSetup.register(this, groups);
         EndlessGenerator.register(this, groups.generators(), getConfig().getBoolean("creative-endless-generator"));
         reportRegistration(ids);
 

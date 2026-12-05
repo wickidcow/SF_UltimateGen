@@ -30,10 +30,10 @@ This is a source-derived inventory of candidate identities, NOT an automatic mig
 | `ENDER_LUMP_4` | `SFUG_ENDER_LUMP_4` | Concept match only; recipe, material or state not certified |
 | `ENDLESS_GENERATOR` | `SFUG_ENDLESS_GENERATOR` | Concept match only; recipe, material or state not certified |
 | `ENERGY_ACUMULATED_ENDER_CRYSTAL` | None | Original enhancer ID; live entity migration unresolved |
-| `ENLARGED_BIO_REACTOR` | None | Original only; enlarged menu behavior pending |
-| `ENLARGED_COAL_GENERATOR` | None | Original only; enlarged menu behavior pending |
-| `ENLARGED_COMBUSTION_REACTOR` | None | Original only; enlarged menu behavior pending |
-| `ENLARGED_LAVA_GENERATOR` | None | Original only; enlarged menu behavior pending |
+| `ENLARGED_BIO_REACTOR` | `SFUG_ENLARGED_BIO_REACTOR` | New native 54-slot layout; historical menu migration unresolved |
+| `ENLARGED_COAL_GENERATOR` | `SFUG_ENLARGED_COAL_GENERATOR` | New native 54-slot layout; historical menu migration unresolved |
+| `ENLARGED_COMBUSTION_REACTOR` | `SFUG_ENLARGED_COMBUSTION_REACTOR` | New native 54-slot layout; historical menu migration unresolved |
+| `ENLARGED_LAVA_GENERATOR` | `SFUG_ENLARGED_LAVA_GENERATOR` | New native 54-slot layout; historical menu migration unresolved |
 | `GAMMA_BATTERY` | `SFUG_GAMMA_BATTERY` | Concept match only; recipe, material or state not certified |
 | `GAMMA_ELECTRICITY_STORAGE` | `SFUG_GAMMA_ELECTRICITY_STORAGE` | Concept match only; recipe, material or state not certified |
 | `GLASS_ELECTRICITY_TRANSMITTER` | `SFUG_GLASS_ELECTRICITY_TRANSMITTER` | Concept match only; recipe, material or state not certified |
@@ -41,7 +41,7 @@ This is a source-derived inventory of candidate identities, NOT an automatic mig
 | `HEAVY_WATER_REFINING_MACHINE` | `SFUG_HEAVY_WATER_REFINING_MACHINE` | Concept match only; recipe, material or state not certified |
 | `KAPA_ELECTRICITY_STORAGE` | `SFUG_KAPPA_ELECTRICITY_STORAGE` | Spelling and capacity changed |
 | `LAMBDA_ELECTRICITY_STORAGE` | `SFUG_LAMBDA_ELECTRICITY_STORAGE` | Concept match only; recipe, material or state not certified |
-| `LIQUID_STORAGE_EXPANSION` | None | Actual expanded inventory behavior pending |
+| `LIQUID_STORAGE_EXPANSION` | `SFUG_LIQUID_STORAGE_EXPANSION` | Crafting component for enlarged generators; not migration certified |
 | `MAGNESIUM_GENERATOR` | None | Conflicts with native core identity; do not alias |
 | `MAGNESIUM_SALT` | None | Conflicts with native core identity; do not alias |
 | `MODULAR_GENERATOR_REGULATOR` | None | Modular feature pending |
@@ -54,7 +54,7 @@ This is a source-derived inventory of candidate identities, NOT an automatic mig
 | `REACTION_GENERATOR` | `SFUG_REACTION_GENERATOR` | Concept match only; recipe, material or state not certified |
 | `REINFORCED_RAINBOW_GLASS` | `SFUG_REINFORCED_RAINBOW_GLASS` | Simplified preview; not equivalent |
 | `RUNE_COMPLEX_ENDER` | `SFUG_RUNE_COMPLEX_ENDER` | Concept match only; recipe, material or state not certified |
-| `SOLID_STORAGE_EXPANSION` | None | Actual expanded inventory behavior pending |
+| `SOLID_STORAGE_EXPANSION` | `SFUG_SOLID_STORAGE_EXPANSION` | Crafting component for enlarged generators; not migration certified |
 | `THERMAL_NEUTRON_REACTOR` | `SFUG_THERMAL_NEUTRON_REACTOR` | Concept match only; recipe, material or state not certified |
 | `THERMAL_NEUTRON_REACTOR_COOLANT_CELL` | `SFUG_THERMAL_NEUTRON_REACTOR_COOLANT_CELL` | Concept match only; recipe, material or state not certified |
 

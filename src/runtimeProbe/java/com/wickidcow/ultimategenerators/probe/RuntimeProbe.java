@@ -7,9 +7,12 @@ import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.core.attributes.EnergyNetComponent;
 import io.github.thebusybiscuit.slimefun4.core.attributes.EnergyNetProvider;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
+import java.util.Arrays;
 import java.util.Objects;
 import java.util.logging.Level;
 import me.mrCookieSlime.Slimefun.api.inventory.BlockMenu;
+import me.mrCookieSlime.Slimefun.api.inventory.BlockMenuPreset;
+import me.mrCookieSlime.Slimefun.api.item_transport.ItemTransportFlow;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
@@ -23,6 +26,9 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 /** Disposable Paper-only probe. Never packaged inside the addon. */
 public final class RuntimeProbe extends JavaPlugin {
+    private static final String EXPANDED_LAVA = "SFUG_ENLARGED_LAVA_GENERATOR";
+    private static final int[] EXPANDED_INPUTS = {19, 20, 45, 46, 47, 48};
+    private static final int[] EXPANDED_OUTPUTS = {24, 25, 50, 51, 52, 53};
     private static final String PHI = "SFUG_PHI_ELECTRICITY_STORAGE";
     private static final String DRAGON = "SFUG_DRAGON_BREATH_GENERATOR";
     private static final String EXTRACTOR = "SFUG_BIOMASS_EXTRACTOR";
@@ -193,11 +199,60 @@ public final class RuntimeProbe extends JavaPlugin {
         glass.setCharge(transmitter, 100L, glassData);
         check(charge(glass, transmitter, glassData) == 16L, "Glass transmitter capacity exceeded");
 
+        verifyExpandedPresets();
+        Location lava = at(world, 14, 72);
+        SlimefunBlockData lavaData = place(lava, EXPANDED_LAVA);
+        BlockMenu lavaMenu = menu(lavaData);
+        EnergyNetProvider lavaProvider = (EnergyNetProvider) item(EXPANDED_LAVA);
+        check(lavaMenu.toInventory().getSize() == 54, "Expanded lava menu has incorrect size");
+        lavaMenu.replaceExistingItem(48, new ItemStack(Material.LAVA_BUCKET));
+        for (int slot : EXPANDED_OUTPUTS) {
+            lavaMenu.replaceExistingItem(slot, new ItemStack(Material.COBBLESTONE, 64));
+        }
+        check(output(lavaProvider, lava, lavaData) == 0 && amount(lavaMenu, 48) == 1,
+                "Full expanded outputs consumed a lava bucket");
+        lavaMenu.replaceExistingItem(53, null);
+        check(output(lavaProvider, lava, lavaData) == 0 && amount(lavaMenu, 48) == 0,
+                "Extra input slot did not start native fuel");
+        long lavaEnergy = 0;
+        for (int i = 0; i < 80; i++) {
+            lavaEnergy += output(lavaProvider, lava, lavaData);
+        }
+        check(lavaEnergy == 800L, "Expanded lava changed native energy yield");
+        lavaMenu.replaceExistingItem(53, new ItemStack(Material.COBBLESTONE, 64));
+        check(output(lavaProvider, lava, lavaData) == 0 && amount(lavaMenu, 53) == 64,
+                "Completed operation overwrote blocked extra output");
+        lavaMenu.replaceExistingItem(53, null);
+        check(output(lavaProvider, lava, lavaData) == 0
+                && lavaMenu.getItemInSlot(53).getType() == Material.BUCKET
+                && amount(lavaMenu, 53) == 1, "Expanded output did not return exactly one bucket");
+        lavaMenu.replaceExistingItem(47, new ItemStack(Material.LAVA_BUCKET));
+
         Location endless = at(world, 10, 72);
         SlimefunBlockData endlessData = place(endless, "SFUG_ENDLESS_GENERATOR");
         at(world, 11, 72).getBlock().setType(Material.REDSTONE_BLOCK, false);
         check(output((EnergyNetProvider) item("SFUG_ENDLESS_GENERATOR"), endless, endlessData) == 0,
                 "Creative generator produced power with default configuration disabled");
+    }
+
+    private static void verifyExpandedPresets() {
+        for (String id : new String[] {"SFUG_ENLARGED_COAL_GENERATOR", "SFUG_ENLARGED_BIO_REACTOR",
+                EXPANDED_LAVA, "SFUG_ENLARGED_COMBUSTION_REACTOR"}) {
+            BlockMenuPreset preset = Objects.requireNonNull(BlockMenuPreset.getPreset(id), "Missing " + id);
+            check(preset.getSize() == 54 && preset.getInventorySlots().size() == 12,
+                    "Expanded physical menu contract failed: " + id);
+            check(Arrays.equals(EXPANDED_INPUTS, preset.getSlotsAccessedByItemTransport(ItemTransportFlow.INSERT)),
+                    "Expanded cargo insertion mapping failed: " + id);
+            check(Arrays.equals(EXPANDED_OUTPUTS, preset.getSlotsAccessedByItemTransport(ItemTransportFlow.WITHDRAW)),
+                    "Expanded cargo withdrawal mapping failed: " + id);
+            for (int slot : EXPANDED_OUTPUTS) {
+                check(preset.getInventorySlots().contains(slot) && preset.getMenuClickHandler(slot) != null,
+                        "Expanded output slot not protected: " + id + "/" + slot);
+            }
+            for (int slot : EXPANDED_INPUTS) {
+                check(preset.getInventorySlots().contains(slot), "Expanded input slot unavailable: " + id);
+            }
+        }
     }
 
     private void verifyRestart(World world, int attempt) {
@@ -208,7 +263,8 @@ public final class RuntimeProbe extends JavaPlugin {
             SlimefunBlockData storageData = StorageCacheUtils.getBlock(storage);
             SlimefunBlockData dragonData = StorageCacheUtils.getBlock(dragon);
             SlimefunBlockData extractorData = StorageCacheUtils.getBlock(extractor);
-            if (!ready(storageData) || !ready(dragonData) || !ready(extractorData)) {
+            SlimefunBlockData lavaData = StorageCacheUtils.getBlock(at(world, 14, 72));
+            if (!ready(storageData) || !ready(dragonData) || !ready(extractorData) || !ready(lavaData)) {
                 check(attempt < 100, "Persisted fixture data did not finish loading");
                 Bukkit.getScheduler().runTaskLater(this, () -> verifyRestart(world, attempt + 1), 2L);
                 return;
@@ -223,6 +279,13 @@ public final class RuntimeProbe extends JavaPlugin {
             verifyBiomass(menu(extractorData));
             check(charge((EnergyNetComponent) item(EXTRACTOR), extractor, extractorData) == 48L,
                     "Restart changed refinery charge");
+            BlockMenu lavaMenu = menu(lavaData);
+            check(EXPANDED_LAVA.equals(lavaData.getSfId()) && lavaMenu.toInventory().getSize() == 54,
+                    "Restart changed expanded machine identity or size");
+            check(amount(lavaMenu, 47) == 1 && lavaMenu.getItemInSlot(47).getType() == Material.LAVA_BUCKET,
+                    "Restart lost extra-slot fuel");
+            check(amount(lavaMenu, 53) == 1 && lavaMenu.getItemInSlot(53).getType() == Material.BUCKET,
+                    "Restart lost extra-slot byproduct");
             pass("restart");
         } catch (Throwable failure) {
             fail("restart", failure);
