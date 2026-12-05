@@ -1,6 +1,130 @@
-# UltimateGenerators for Slimefun Legacy
+<div align="center">
 
-An independently implemented Java addon for [Slimefun Legacy](https://github.com/wickidcow/Slimefun-Legacy), maintained by wickidcow. **Development preview; not yet certified for production.**
+# ⚡ UltimateGenerators
+### Advanced energy generation for Slimefun Legacy (EN)
+
+Expand your Slimefun world with fuel processing, advanced generators, high-capacity electricity storage, solar power, reactors, and modular energy systems — built for the Slimefun Legacy ecosystem.
+
+[![Development](https://img.shields.io/badge/Status-Development%20Preview-orange)](https://github.com/wickidcow/SF_UltimateGen/pull/1)
+[![License](https://img.shields.io/github/license/wickidcow/SF_UltimateGen?label=license)](LICENSE)
+[![Java](https://img.shields.io/badge/Build-Java%2025-orange)](https://adoptium.net/)
+[![Paper](https://img.shields.io/badge/Target-Paper-blue)](https://papermc.io/)
+[![Slimefun Legacy](https://img.shields.io/badge/Slimefun-Legacy-45a049)](https://github.com/wickidcow/Slimefun-Legacy)
+[![Language](https://img.shields.io/badge/Player%20language-English-brightgreen)](#-english-first)
+
+[Releases](https://github.com/wickidcow/SF_UltimateGen/releases) ·
+[Development](https://github.com/wickidcow/SF_UltimateGen/pull/1) ·
+[Builds](https://github.com/wickidcow/SF_UltimateGen/actions) ·
+[Slimefun Legacy](https://github.com/wickidcow/Slimefun-Legacy) ·
+[Report a Bug](https://github.com/wickidcow/SF_UltimateGen/issues)
+
+**Maintained by [wickidcow](https://github.com/wickidcow) for [AlbionMC.com](https://albionmc.com) and the Slimefun community.**
+
+</div>
+
+> [!IMPORTANT]
+> **UltimateGenerators is an independent implementation inspired by the original UltimateGenerators and UltimateGenerators2 projects, designed for Slimefun Legacy.**
+> The addon is currently a development preview. The implementation is being developed in [pull request #1](https://github.com/wickidcow/SF_UltimateGen/pull/1); no stable release or official addon-bundle admission has been announced. Existing UltimateGenerators installations must not be replaced with preview builds.
+
+---
+
+## ✨ What is UltimateGenerators?
+
+UltimateGenerators extends the familiar Slimefun electricity system with additional ways to produce, process, and store energy. The goal is to preserve the spirit of the classic generator addons while using Slimefun Legacy's native machinery and energy APIs.
+
+| Focus | What it means |
+| --- | --- |
+| **Advanced power** | Additional fuel-based, solar, reaction and modular generation equipment. |
+| **Industrial automation** | Fuel production and refining using native machine menus, recipes and cargo integration. |
+| **Energy storage** | Tiered electricity storage, including experimental long-capacity equipment. |
+| **English first** | Clear English item names, lore, guide categories, configuration and messages. |
+| **Stability focused** | Core-owned machine processing, bounded world access and no addon-owned repeating ticker or forced chunk loading. |
+| **Modern Slimefun Legacy** | Designed around the maintained Legacy API, with explicit build and runtime validation before release. |
+
+---
+
+## 🔋 Features
+
+The following features are implemented as development previews. Recipes, capacities, rates and in-game behavior remain subject to validation and balancing.
+
+| Category | Equipment |
+| --- | --- |
+| 🌱 **Renewable fuels** | Biomass Extractor, Biofuel Refinery, Biofuel Generator |
+| 🛢️ **Industrial fuels** | Diesel Refinery, Diesel Generator, fuel components |
+| 🐉 **Special generators** | Dragon Breath Generator and Quantum Solar Generator |
+| ⚛️ **Nuclear technology** | Reaction Generator, Heavy Water Refining Machine and Thermal Neutron Reactor |
+| 🔋 **Electricity storage** | Eight storage tiers from Basic through Phi, with battery upgrades |
+| 🌈 **Modular equipment** | Ender Crystal Generator and Rainbow Reactor previews |
+| 🛠️ **Creative utilities** | Admin-controlled Endless Generator, disabled by default |
+
+The native Slimefun Guide organizes the equipment into Components and Fuels, Processing Machines, Generators, Electricity Storage and Modular Generators.
+
+---
+
+## 📦 Download and requirements
+
+| Requirement | Development target |
+| --- | --- |
+| **Required plugin** | [Slimefun Legacy](https://github.com/wickidcow/Slimefun-Legacy), development baseline v4.1.83 |
+| **Server API** | Paper 1.21.11 and 26.3 compilation lanes |
+| **Java runtime** | Java 21 for the 1.21.11 line; Java 25 for modern 26.x targets |
+| **Build toolchain** | Java 25, Gradle 9.9.2, Java 21 addon bytecode |
+| **Additional libraries** | No separate GuizhanLibPlugin, Kotlin or CS-CoreLib dependency |
+| **Client** | Standard Minecraft Java client; no client-side mod required |
+
+Check [GitHub Releases](https://github.com/wickidcow/SF_UltimateGen/releases) for published builds and [GitHub Actions](https://github.com/wickidcow/SF_UltimateGen/actions) for development artifacts. Development artifacts are not stable production releases.
+
+---
+
+## 🚀 Installation (development testing only)
+
+1. Stop a disposable test server and back up all worlds and plugin data.
+2. Install the matching Slimefun Legacy core build and the standalone UltimateGenerators addon JAR in the server's `plugins` directory.
+3. Start the server normally and inspect the console for errors.
+4. Open the Slimefun Guide using `/sf guide` and verify the UltimateGenerators equipment, recipes and menus.
+5. Test fuel consumption, cargo transfers, output handling, electricity storage and a full restart before considering production use.
+
+> [!WARNING]
+> Do not install this preview over an existing UltimateGenerators or UltimateGenerators2 installation. Historical IDs and persisted data have not been fully audited, and no automatic migration is available. Never use `/reload` to install or update the addon. Test reactor behavior only in disposable worlds.
+
+---
+
+## 🌐 English first
+
+All addon-owned player-facing content is written directly in English. No translation plugin is needed for the addon's own text. Native Slimefun and Minecraft interface text continues to follow their respective language settings.
+
+Item identity must remain independent of presentation. Language fixes must not change persistent IDs or silently rewrite stored player items.
+
+---
+
+## 🔌 Compatibility
+
+| Server software | Status |
+| --- | --- |
+| Paper 1.21.11 / 26.3 | 🧪 Development API targets; runtime and gameplay validation required |
+| Purpur | 🧪 Planned runtime validation |
+| Folia | ⚠️ Experimental target; region safety not certified |
+| Leaf | ⚠️ Planned compatibility evaluation |
+| Spigot / CraftBukkit | ❌ Outside the current support targets |
+| Fabric / Forge / NeoForge | ❌ Not a server-mod distribution |
+
+Compilation and startup checks alone do not certify gameplay, multi-region safety, old-world migration or production stability. Follow the [development pull request](https://github.com/wickidcow/SF_UltimateGen/pull/1) for the latest validation evidence.
+
+---
+
+## ⚙️ Development & building from source
+
+The detailed technical reference below retains the current generator specifications, build commands, safety boundaries and validation milestones.
+
+For now, the source implementation is on the [development branch](https://github.com/wickidcow/SF_UltimateGen/tree/feat/legacy-generator-foundation). To check out that implementation before it is merged:
+
+```bash
+git clone --branch feat/legacy-generator-foundation https://github.com/wickidcow/SF_UltimateGen.git
+cd SF_UltimateGen
+```
+
+<details>
+<summary>Show technical specifications, build instructions and development milestones</summary>
 
 ## Feature reference and provenance
 
@@ -104,3 +228,52 @@ Use `-PpaperApiVersion=26.3.build.273-stable` for the newer API compilation lane
 5. Real server tests for guide, fuel consumption, cargo, restart, blocked outputs and energy accounting; Paper/Purpur first, Folia and Leaf only after explicit scheduler/runtime evidence. Do not add to the official addon bundle until validated.
 
 Issues: https://github.com/wickidcow/SF_UltimateGen/issues
+
+</details>
+
+---
+
+## 🤝 Contributing and reporting bugs
+
+Pull requests and reproducible bug reports are welcome. Please preserve English presentation, persistent item identity, native Slimefun behavior, and server-thread or region ownership. Include tests for behavioral changes.
+
+Use the [GitHub Issue Tracker](https://github.com/wickidcow/SF_UltimateGen/issues) and include the exact Minecraft, server, Java, Slimefun Legacy and UltimateGenerators versions, full console errors and steps to reproduce.
+
+---
+
+## 🌳 Project lineage & thanks
+
+UltimateGenerators acknowledges the developers and communities that inspired this project:
+
+- **[freeze-dolphin](https://github.com/freeze-dolphin)** — creator of the original [UltimateGenerators](https://github.com/freeze-dolphin/UltimateGenerators).
+- **[GuizhanCraft / ybw0014](https://github.com/GuizhanCraft/UltimateGenerators2)** — developers of UltimateGenerators2, the later feature reference.
+- **[TheBusyBiscuit](https://github.com/TheBusyBiscuit)** and the original Slimefun community — creators and contributors of the Slimefun ecosystem.
+- **[wickidcow](https://github.com/wickidcow)** — maintainer of this independent implementation and Slimefun Legacy.
+
+This implementation is based on independently written code; it does not import upstream source, translations, textures or binaries. The original projects and their authors retain their own rights and credit.
+
+---
+
+## ⚖️ Independence & non-affiliation
+
+UltimateGenerators is an independent community-maintained addon for Slimefun Legacy. It is not an official release of the original UltimateGenerators or UltimateGenerators2 projects and does not imply endorsement by their developers.
+
+**NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**
+
+All third-party trademarks and project names remain the property of their respective owners.
+
+---
+
+## 📄 License
+
+This repository is distributed under the [GNU General Public License v3.0](LICENSE). Upstream projects remain governed by their respective licensing and copyright terms.
+
+<div align="center">
+
+### Generate more. Automate more. Keep Slimefun alive.
+
+Made for **Slimefun Legacy** · Maintained by **wickidcow** · Built for the community
+
+[Back to top](#-ultimategenerators)
+
+</div>
