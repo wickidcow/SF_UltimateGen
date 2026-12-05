@@ -59,7 +59,8 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
         }).register(this);
 
         new FuelGenerator(group,
-                generatorItem(BIO_GENERATOR, Material.LIME_TERRACOTTA, "&aBiofuel Generator", BIO_SPEC),
+                generatorItem(BIO_GENERATOR, Material.LIME_TERRACOTTA, "&aBiofuel Generator", BIO_SPEC,
+                        "Biofuel Pellet", "None"),
                 new ItemStack[] {
                         SlimefunItems.STEEL_PLATE, SlimefunItems.ELECTRIC_MOTOR, SlimefunItems.STEEL_PLATE,
                         SlimefunItems.BATTERY, item(Material.BLAST_FURNACE), SlimefunItems.BATTERY,
@@ -69,7 +70,7 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
 
         new FuelGenerator(group,
                 generatorItem(DRAGON_GENERATOR, Material.MAGENTA_TERRACOTTA,
-                        "&dDragon Breath Generator", DRAGON_SPEC),
+                        "&dDragon Breath Generator", DRAGON_SPEC, "Dragon Breath", "Glass Bottle"),
                 new ItemStack[] {
                         SlimefunItems.REINFORCED_PLATE, item(Material.DRAGON_BREATH), SlimefunItems.REINFORCED_PLATE,
                         SlimefunItems.ELECTRIC_MOTOR, item(Material.END_CRYSTAL), SlimefunItems.ELECTRIC_MOTOR,
@@ -87,11 +88,11 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
         SlimefunItemStack biomass = new SlimefunItemStack(BIOMASS, Material.CLAY_BALL,
                 "&aBiomass Briquette", "&7Processed plant material");
         SlimefunItemStack extractor = machineItem(BIOMASS_EXTRACTOR, Material.GREEN_TERRACOTTA,
-                "&aBiomass Extractor", 128, 4);
+                "&aBiomass Extractor", 128, 4, "4 Dried Kelp Blocks", "Biomass Briquette");
         SlimefunItemStack bioRefinery = machineItem(BIO_REFINERY, Material.FURNACE,
-                "&6Biofuel Refinery", 256, 8);
+                "&6Biofuel Refinery", 256, 8, "Biomass Briquette", "Biofuel Pellet");
         SlimefunItemStack dieselRefinery = machineItem(DIESEL_REFINERY, Material.BLAST_FURNACE,
-                "&6Diesel Refinery", 256, 8);
+                "&6Diesel Refinery", 256, 8, "Slimefun Oil Bucket", "Diesel Fuel Cell");
         SlimefunItemStack diesel = new SlimefunItemStack(DIESEL, Material.IRON_NUGGET,
                 "&eDiesel Fuel Cell", "&7Refined petroleum fuel", "&7Returns an empty bucket after burning");
 
@@ -110,7 +111,8 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
                 256, 8, 15, SlimefunItems.OIL_BUCKET, diesel).register(this);
 
         new FuelGenerator(group,
-                generatorItem(DIESEL_GENERATOR, Material.GRAY_TERRACOTTA, "&eDiesel Generator", DIESEL_SPEC),
+                generatorItem(DIESEL_GENERATOR, Material.GRAY_TERRACOTTA, "&eDiesel Generator", DIESEL_SPEC,
+                        "Diesel Fuel Cell", "Empty Bucket"),
                 new ItemStack[] {
                         SlimefunItems.REINFORCED_PLATE, SlimefunItems.ELECTRIC_MOTOR, SlimefunItems.REINFORCED_PLATE,
                         SlimefunItems.BATTERY, item(Material.BLAST_FURNACE), SlimefunItems.BATTERY,
@@ -133,20 +135,27 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
         };
     }
 
-    private static SlimefunItemStack machineItem(String id, Material material, String name, int capacity, int rate) {
+    private static SlimefunItemStack machineItem(String id, Material material, String name, int capacity,
+                                                int rate, String input, String output) {
         return new SlimefunItemStack(id, material, name,
                 "&7Energy buffer: &e" + capacity + " J",
-                "&7Nominal consumption: &e" + (2L * rate) + " J/s");
+                "&7Nominal consumption: &e" + (2L * rate) + " J/s",
+                "&7Input: &f" + input,
+                "&7Output: &f" + output);
     }
 
     private static ItemStack item(Material material) {
         return new ItemStack(material);
     }
 
-    private static SlimefunItemStack generatorItem(String id, Material material, String name, GeneratorSpec spec) {
+    private static SlimefunItemStack generatorItem(String id, Material material, String name,
+                                                  GeneratorSpec spec, String fuel, String byproduct) {
         return new SlimefunItemStack(id, material, name,
                 "&7Energy buffer: &e" + spec.capacity() + " J",
-                "&7Nominal generation: &e" + spec.nominalEnergyPerSecond() + " J/s");
+                "&7Nominal generation: &e" + spec.nominalEnergyPerSecond() + " J/s",
+                "&7Fuel: &f" + fuel,
+                "&7Nominal burn time: &f" + spec.fuelSeconds() + " seconds",
+                "&7Fuel byproduct: &f" + byproduct);
     }
 
     @Override

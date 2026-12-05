@@ -27,6 +27,12 @@ Rates and recipes are provisional for balance review. Generators use the core's 
 
 New IDs are intentionally isolated until the old releases' actual IDs and persisted formats have been audited. **Do not replace an older UltimateGenerators installation with this preview**; no automatic migration is implemented.
 
+## English language contract
+
+All addon-owned item names, descriptions, lore, guide labels, custom menus, recipe explanations, configuration comments/defaults, messages and console output must be written in clear English. Addon-owned text must not depend on a translation plugin or the server's locale. Native Slimefun and Minecraft interface text continues to follow their own language settings. Future optional translations must have complete English fallbacks; never change an item ID or rewrite stored player items just to translate display text.
+
+The build runs a source/resource script regression test that flags non-Latin letters in the current English-only addon. Symbols such as the startup gear are permitted. This is a limited automated guard, not a substitute for reviewing English wording or checking actual in-game item presentation.
+
 ## Build and validation
 
 Java 25 toolchain, Java 21 output. Gradle 9.9.2 (same build generation as Legacy). CI compiles against the SHA-256-verified published Slimefun Legacy v4.1.83 jar with Paper 1.21.11 and 26.3 API lanes. To build locally, first obtain the official core jar and verify its digest:
