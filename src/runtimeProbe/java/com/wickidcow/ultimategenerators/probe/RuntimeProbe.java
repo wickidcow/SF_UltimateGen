@@ -8,6 +8,10 @@ import io.github.thebusybiscuit.slimefun4.api.diagnostics.AddonDoctor;
 import io.github.thebusybiscuit.slimefun4.core.attributes.EnergyNetComponent;
 import io.github.thebusybiscuit.slimefun4.core.attributes.EnergyNetProvider;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
+import io.github.thebusybiscuit.slimefun4.core.networks.energy.EnergyNet;
+import io.github.thebusybiscuit.slimefun4.core.networks.cargo.CargoNet;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.Directional;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.logging.Level;
@@ -46,6 +50,9 @@ public final class RuntimeProbe extends JavaPlugin {
     private static final String RUNE = "SFUG_RUNE_COMPLEX_ENDER";
     private static final long RESTART_CHARGE = 3_294_967_296L;
     private Chunk heldChunk;
+    private Chunk networkChunk;
+    private static final long NETWORK_INITIAL = 3_000_000_016L;
+    private static final String BIO_REFINERY = "SFUG_BIOFUEL_REFINERY";
     private boolean started;
 
     @Override
@@ -61,14 +68,20 @@ public final class RuntimeProbe extends JavaPlugin {
             check(Bukkit.getOnlinePlayers().isEmpty(), "Probe requires an empty disposable server");
             check(!Slimefun.getSchedulerService().isFolia(), "This probe is Paper-only");
             Slimefun.getTickerTask().pauseItemTicker(EXTRACTOR);
+            Slimefun.getTickerTask().pauseItemTicker(BIO_REFINERY);
+            Slimefun.getTickerTask().pauseItemTicker("ENERGY_REGULATOR");
+            Slimefun.getTickerTask().pauseItemTicker("CARGO_MANAGER");
             heldChunk = world.getChunkAt(256, 256);
             heldChunk.addPluginChunkTicket(this);
             Slimefun.getDatabaseManager().getBlockDataController().getChunkData(heldChunk);
+            networkChunk = world.getChunkAt(512, 512);
+            networkChunk.addPluginChunkTicket(this);
+            Slimefun.getDatabaseManager().getBlockDataController().getChunkData(networkChunk);
             if ("first".equals(phase)) {
                 verifyDoctor();
                 exercise(world);
-                verifyDoctor();
-                pass(phase);
+                verifyEnergyNetwork(world);
+                beginCargo(world);
             } else {
                 verifyRestart(world, 0);
             }
@@ -80,6 +93,9 @@ public final class RuntimeProbe extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (networkChunk != null) {
+            networkChunk.removePluginChunkTicket(this);
+        }
         if (heldChunk != null) {
             heldChunk.removePluginChunkTicket(this);
         }
@@ -376,7 +392,15 @@ public final class RuntimeProbe extends JavaPlugin {
             SlimefunBlockData enderData = StorageCacheUtils.getBlock(ender);
             SlimefunBlockData baseData = StorageCacheUtils.getBlock(at(world, 6, 71));
             SlimefunBlockData stabilizerData = StorageCacheUtils.getBlock(at(world, 6, 70));
-            if (!ready(storageData) || !ready(dragonData) || !ready(extractorData) || !ready(lavaData)
+            SlimefunBlockData networkStorage = StorageCacheUtils.getBlock(netAt(world, 13, 72, 2));
+            SlimefunBlockData networkGlass = StorageCacheUtils.getBlock(netAt(world, 8, 72, 2));
+            SlimefunBlockData networkConsumer = StorageCacheUtils.getBlock(netAt(world, 13, 72, 5));
+            SlimefunBlockData networkGenerator = StorageCacheUtils.getBlock(netAt(world, 2, 72, 5));
+            SlimefunBlockData cargoSource = StorageCacheUtils.getBlock(netAt(world, 2, 100, 8));
+            SlimefunBlockData cargoDestination = StorageCacheUtils.getBlock(netAt(world, 10, 100, 8));
+            if (!ready(networkStorage) || !ready(networkGlass) || !ready(networkConsumer)
+                    || !ready(networkGenerator) || !ready(cargoSource) || !ready(cargoDestination)
+                    || !ready(storageData) || !ready(dragonData) || !ready(extractorData) || !ready(lavaData)
                     || !ready(enderData) || baseData == null || stabilizerData == null
                     || !activeCrystal((EnergyNetProvider) item(ENDER), ender, enderData)) {
                 check(attempt < 100, "Persisted fixture data did not finish loading");
@@ -402,11 +426,215 @@ public final class RuntimeProbe extends JavaPlugin {
                     "Restart lost extra-slot byproduct");
             check(activeCrystal((EnergyNetProvider) item(ENDER), ender, enderData),
                     "Persisted crystal association was not restored");
+            long persistedEnergy = charge((EnergyNetComponent) item(PHI), netAt(world, 13, 72, 2), networkStorage)
+                    + charge((EnergyNetComponent) item("SFUG_GLASS_ELECTRICITY_TRANSMITTER"),
+                        netAt(world, 8, 72, 2), networkGlass)
+                    + charge((EnergyNetComponent) item(EXTRACTOR), netAt(world, 13, 72, 5), networkConsumer)
+                    + charge((EnergyNetComponent) item(DRAGON), netAt(world, 2, 72, 5), networkGenerator);
+            check(persistedEnergy == NETWORK_INITIAL - 80L + 720L, "Network charge changed after restart");
+            check(countCanonical(menu(cargoSource), BIOMASS, new int[] {24, 25}) == 0
+                    && countCanonical(menu(cargoDestination), BIOMASS, new int[] {19, 20}) == 1,
+                    "Cargo destination identity or source quantity changed after restart");
             verifyDoctor();
             pass("restart");
         } catch (Throwable failure) {
             fail("restart", failure);
         }
+    }
+
+    /** Native regulator discovery and distribution, including a connector outside direct reach. */
+    private static void verifyEnergyNetwork(World world) {
+        Location regulator = netAt(world, 2, 72, 2);
+        Location transmitter = netAt(world, 8, 72, 2);
+        Location storage = netAt(world, 13, 72, 2);
+        Location consumer = netAt(world, 13, 72, 5);
+        Location generator = netAt(world, 2, 72, 5);
+        SlimefunBlockData regulatorData = place(regulator, "ENERGY_REGULATOR");
+        SlimefunBlockData glassData = place(transmitter, "SFUG_GLASS_ELECTRICITY_TRANSMITTER");
+        SlimefunBlockData storageData = place(storage, PHI);
+        SlimefunBlockData consumerData = place(consumer, EXTRACTOR);
+        SlimefunBlockData generatorData = place(generator, DRAGON);
+        EnergyNet network = EnergyNet.getNetworkFromLocationOrCreate(regulator);
+
+        for (int i = 0; i < 32 && !(network.getGenerators().containsKey(generator)
+                && network.getCapacitors().containsKey(transmitter)
+                && network.getCapacitors().containsKey(storage)
+                && network.getConsumers().containsKey(consumer)); i++) {
+            network.tick(regulator.getBlock(), regulatorData);
+        }
+        check(network.getGenerators().size() == 1 && network.getGenerators().containsKey(generator),
+                "Native EnergyNet did not discover the addon generator");
+        check(network.getCapacitors().size() == 2 && network.getCapacitors().containsKey(transmitter)
+                && network.getCapacitors().containsKey(storage),
+                "Native EnergyNet did not discover glass-linked storage");
+        check(network.getConsumers().size() == 1 && network.getConsumers().containsKey(consumer),
+                "Native EnergyNet did not discover the addon consumer beyond the regulator's direct reach");
+
+        EnergyNetComponent glass = (EnergyNetComponent) item("SFUG_GLASS_ELECTRICITY_TRANSMITTER");
+        EnergyNetComponent phi = (EnergyNetComponent) item(PHI);
+        EnergyNetComponent extractor = (EnergyNetComponent) item(EXTRACTOR);
+        EnergyNetProvider dragon = (EnergyNetProvider) item(DRAGON);
+        glass.setCharge(transmitter, 16L, glassData);
+        phi.setCharge(storage, 3_000_000_000L, storageData);
+        network.tick(regulator.getBlock(), regulatorData);
+        check(charge(extractor, consumer, consumerData) == 128L, "Native network failed to fill consumer");
+        check(charge(phi, storage, storageData) > Integer.MAX_VALUE,
+                "Native network truncated long-capacity storage");
+        long balance = networkCharge(network);
+        check(balance == NETWORK_INITIAL, "Native network initial energy was not conserved: " + balance);
+
+        // Spend one authentic recipe's worth of energy and observe replenishment through the real network.
+        BlockMenu consumerMenu = menu(consumerData);
+        consumerMenu.replaceExistingItem(19, new ItemStack(Material.DRIED_KELP_BLOCK, 4));
+        tick(item(EXTRACTOR), consumer, consumerData);
+        for (int i = 0; i < 20; i++) {
+            tick(item(EXTRACTOR), consumer, consumerData);
+        }
+        tick(item(EXTRACTOR), consumer, consumerData);
+        verifyBiomass(consumerMenu);
+        check(networkCharge(network) == NETWORK_INITIAL - 80L, "Native consumer debit mismatch");
+        network.tick(regulator.getBlock(), regulatorData);
+        check(charge(extractor, consumer, consumerData) == 128L
+                && networkCharge(network) == NETWORK_INITIAL - 80L,
+                "Native network replenishment did not conserve charge");
+
+        // A real fuel cycle deposits 720 J into the same network.
+        BlockMenu generatorMenu = menu(generatorData);
+        generatorMenu.replaceExistingItem(19, new ItemStack(Material.DRAGON_BREATH));
+        network.tick(regulator.getBlock(), regulatorData);
+        check(amount(generatorMenu, 19) == 0 && networkCharge(network) == NETWORK_INITIAL - 80L,
+                "Native network fuel start changed the energy balance");
+        for (int i = 0; i < 40; i++) {
+            network.tick(regulator.getBlock(), regulatorData);
+        }
+        network.tick(regulator.getBlock(), regulatorData);
+        check(networkCharge(network) == NETWORK_INITIAL - 80L + 720L,
+                "Native network did not conserve generated power");
+        check(quantity(generatorMenu, Material.GLASS_BOTTLE) == 1,
+                "Network-driven generator did not return exactly one bottle");
+        check(charge(dragon, generator, generatorData) <= dragon.getCapacityLong(),
+                "Generator buffer exceeded capacity");
+        check(charge(glass, transmitter, glassData) <= 16L, "Glass transmitter exceeded capacity");
+        check(charge(phi, storage, storageData) > Integer.MAX_VALUE, "Long storage lost high bits");
+    }
+
+    private static long networkCharge(EnergyNet network) {
+        long total = 0;
+        for (var components : List.of(network.getGenerators(), network.getCapacitors(), network.getConsumers())) {
+            for (var entry : components.entrySet()) {
+                var data = StorageCacheUtils.getBlock(entry.getKey());
+                check(data != null && data.isDataLoaded(), "Network component lost loaded storage");
+                total = Math.addExact(total, entry.getValue().getChargeLong(entry.getKey(), data));
+            }
+        }
+        return total;
+    }
+
+    private static Location netAt(World world, int x, int y, int z) {
+        return new Location(world, 8192 + x, y, 8192 + z);
+    }
+
+    private record CargoFixture(CargoNet network, Location manager, SlimefunBlockData managerData,
+                                BlockMenu source, BlockMenu destination) {}
+
+    /** Actual native CargoNet routes an authentic producer output to a refinery. */
+    private void beginCargo(World world) {
+        Location source = netAt(world, 2, 100, 8);
+        Location destination = netAt(world, 10, 100, 8);
+        Location input = netAt(world, 3, 100, 8);
+        Location output = netAt(world, 9, 100, 8);
+        Location manager = netAt(world, 6, 100, 8);
+        SlimefunBlockData sourceData = place(source, EXTRACTOR);
+        SlimefunBlockData destinationData = place(destination, BIO_REFINERY);
+        SlimefunBlockData managerData = place(manager, "CARGO_MANAGER");
+        cargoNode(input, "CARGO_NODE_INPUT", BlockFace.EAST);
+        cargoNode(output, "CARGO_NODE_OUTPUT", BlockFace.WEST);
+        BlockMenu sourceMenu = menu(sourceData);
+        BlockMenu destinationMenu = menu(destinationData);
+
+        // Generate the actual canonical biomass stack, instead of inserting a fabricated output.
+        EnergyNetComponent extractor = (EnergyNetComponent) item(EXTRACTOR);
+        extractor.setCharge(source, 128L, sourceData);
+        sourceMenu.replaceExistingItem(19, new ItemStack(Material.DRIED_KELP_BLOCK, 4));
+        tick(item(EXTRACTOR), source, sourceData);
+        for (int i = 0; i < 20; i++) {
+            tick(item(EXTRACTOR), source, sourceData);
+        }
+        tick(item(EXTRACTOR), source, sourceData);
+        verifyBiomass(sourceMenu);
+
+        // A full refinery must not lose the withdrawn producer stack.
+        for (int slot : new int[] {19, 20}) {
+            destinationMenu.replaceExistingItem(slot, new ItemStack(Material.COBBLESTONE, 64));
+        }
+        CargoFixture fixture = new CargoFixture(CargoNet.getNetworkFromLocationOrCreate(manager),
+                manager, managerData, sourceMenu, destinationMenu);
+        driveCargo(fixture, 0, false);
+    }
+
+    private static void cargoNode(Location location, String id, BlockFace facing) {
+        SlimefunBlockData data = place(location, id);
+        location.getBlock().setType(Material.PLAYER_WALL_HEAD, false);
+        Directional blockData = (Directional) location.getBlock().getBlockData();
+        blockData.setFacing(facing);
+        location.getBlock().setBlockData(blockData, false);
+        data.setData("frequency", "5");
+        data.setData("filter-type", "blacklist");
+        data.setData("filter-lore", "true");
+        data.setData("round-robin", "false");
+        data.setData("smart-fill", "false");
+    }
+
+    private void driveCargo(CargoFixture fixture, int attempt, boolean unblocked) {
+        try {
+            // Cargo schedules its actual transport task on the owning main thread.
+            // Wait for those scheduled callbacks between ticks rather than invoking a mock.
+            if (!unblocked) {
+                verifyBiomass(fixture.source());
+                check(amount(fixture.destination(), 19) == 64 && amount(fixture.destination(), 20) == 64,
+                        "Full cargo destination was overwritten");
+                if (attempt >= 24) {
+                    check(fixture.network().getSize() >= 3, "Native cargo topology was not discovered");
+                    fixture.destination().replaceExistingItem(19, null);
+                    fixture.destination().replaceExistingItem(20, null);
+                    attempt = 0;
+                    unblocked = true;
+                }
+            } else {
+                int sourceCount = countCanonical(fixture.source(), BIOMASS, new int[] {24, 25});
+                int destinationCount = countCanonical(fixture.destination(), BIOMASS, new int[] {19, 20});
+                check(sourceCount + destinationCount == 1, "Native cargo lost or duplicated biomass");
+                if (destinationCount == 1) {
+                    check(sourceCount == 0, "Cargo left a duplicate in the source");
+                    verifyDoctor();
+                    getLogger().info("SFUG_NETWORK_PROBE PASS: native long-energy distribution and cargo identity");
+                    pass("first");
+                    return;
+                }
+                check(attempt < 120, "Native CargoNet did not deliver the canonical biomass");
+            }
+            fixture.network().tick(fixture.manager().getBlock(), fixture.managerData());
+            int next = attempt + 1;
+            boolean nextPhase = unblocked;
+            Bukkit.getScheduler().runTaskLater(this, () -> driveCargo(fixture, next, nextPhase), 2L);
+        } catch (Throwable failure) {
+            fail("first", failure);
+        }
+    }
+
+    private static int countCanonical(BlockMenu menu, String id, int[] slots) {
+        SlimefunItem expected = item(id);
+        int count = 0;
+        for (int slot : slots) {
+            ItemStack stack = menu.getItemInSlot(slot);
+            if (stack == null || stack.getType().isAir()) {
+                continue;
+            }
+            check(SlimefunItem.getByItem(stack) == expected && stack.isSimilar(expected.getItem()),
+                    "Cargo changed canonical identity or inserted into the wrong slot");
+            count += stack.getAmount();
+        }
+        return count;
     }
 
     private static void verifyDoctor() {

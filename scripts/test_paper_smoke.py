@@ -19,9 +19,9 @@ class PaperSmokeTest(unittest.TestCase):
         validate_log(healthy)
         with self.assertRaises(RuntimeError):
             validate_log(healthy, "first")
-        validate_log(healthy + "\nSFUG_NATIVE_PROBE first PASS", "first")
+        validate_log(healthy + "\nSFUG_NETWORK_PROBE PASS\nSFUG_NATIVE_PROBE first PASS", "first")
         with self.assertRaises(RuntimeError):
-            validate_log(healthy + "\nSFUG_NATIVE_PROBE first PASS\nSFUG_NATIVE_PROBE first FAIL", "first")
+            validate_log(healthy + "\nSFUG_NETWORK_PROBE PASS\nSFUG_NATIVE_PROBE first PASS\nSFUG_NATIVE_PROBE first FAIL", "first")
         with self.assertRaises(RuntimeError):
             validate_log(healthy.replace("48/48 registered", "47/48 registered"))
         with self.assertRaises(RuntimeError):

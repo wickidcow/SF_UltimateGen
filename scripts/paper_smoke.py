@@ -69,6 +69,8 @@ def validate_log(log, phase=None):
             raise RuntimeError("Missing runtime marker: " + expected)
     if phase is not None and f"SFUG_NATIVE_PROBE {phase} PASS" not in log:
         raise RuntimeError("Missing native gameplay result: " + phase)
+    if phase == "first" and "SFUG_NETWORK_PROBE PASS" not in log:
+        raise RuntimeError("Missing native network conservation result")
     forbidden = (
         r"Error occurred while enabling (?:Slimefun|UltimateGenerators)",
         r"Could not load .*?(?:Slimefun|UltimateGenerators)",
@@ -165,8 +167,8 @@ def main():
     boot(directory, "restart")
     (directory / "smoke-result.txt").write_text(
         "PASS: two Paper boots, catalogue registration, native gameplay probes, and clean exit.\n"
-        "Scope: direct registered provider/ticker operations, completed inventories and long charge restart.\n"
-        "Not tested: player placement/crafting, real network transfer, in-flight persistence, historical migration.\n", encoding="utf-8")
+        "Scope: registered provider/ticker operations, actual native energy/cargo network routing and clean-restart conservation.\n"
+        "Not tested: player placement/crafting, third-party cargo/protection, in-flight persistence, historical migration.\n", encoding="utf-8")
     print((directory / "smoke-result.txt").read_text(), end="")
 
 

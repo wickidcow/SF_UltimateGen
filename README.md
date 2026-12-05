@@ -220,6 +220,12 @@ The Ender column checks two loaded block-cache identities. The Rainbow enclosure
 
 World access requires the owning scheduler context and an already loaded chunk. The generator has no repeating task and uses an inert obsidian shell. Modular generation now also verifies the actual physical module material alongside the cached identity, with same-chunk bounds and ownership checks.
 
+## Native network validation
+
+The dedicated CI-only probe now constructs a separate real EnergyNet using an Energy Regulator, a Glass Electricity Transmitter, Phi storage, a Dragon Breath Generator and a Biomass Extractor. It checks topology discovery beyond the regulator's direct range, distribution of more than 2^31 joules, exact consumer debit/replenishment, fuel-to-network conservation and aggregate charge after a clean restart.
+
+A second fixture uses actual Cargo Manager, Input Node and Output Node blocks with channel configuration to transfer a real Biomass Extractor output to a Biofuel Refinery. It checks a full destination, conservation, canonical metadata and restart inventory state. These cases exercise the native network code in a disposable Paper world; no player placement, real third-party protection integration or regionized platform claim is made. New cases require their exact-revision CI results.
+
 ## Slimefun Doctor diagnostics
 
 UltimateGenerators registers a native Legacy `AddonDoctor` provider. Use `/sf doctor addons status` and `/sf doctor addons scan` to check the catalogue. The provider audits expected IDs and ownership, detached native copies from the guide and give factories, canonical recipe output, two-way item similarity, physical stack merging and template immutability. Disabled entries are skipped and counted separately; stack-compatible serialized-byte drift is informational.
