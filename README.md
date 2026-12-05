@@ -48,6 +48,19 @@ The Quantum Solar Generator produces a nominal 1,024 J/s by day and 512 J/s at n
 
 All equipment recipes, rates and capacities remain provisional. Existing legacy IDs have not been remapped.
 
+## Reaction and thermal reactor equipment
+
+| Item | Nominal operation |
+| --- | --- |
+| Reaction Generator | 16 J/s, 256 J buffer; burns Tiny Uranium, Small Uranium or Uranium |
+| Heavy Water Refining Machine | 18 J/s consumption, 128 J buffer; 120 seconds per water bucket |
+| Heavy Water Canister | Refined coolant ingredient; the water bucket is consumed |
+| Neutron Moderator | Crafting component |
+| Thermal Neutron Reactor Coolant Cell | Consumable coolant; made with two heavy water canisters |
+| Thermal Neutron Reactor | 896 J/s, 16,384 J buffer; Uranium produces Neptunium |
+
+These are independent gameplay implementations; the new Heavy Water Canister uses a non-fluid material to avoid vanilla bucket behavior and is not an old-stack migration. Reaction and thermal rates use the original concepts as balance references. The thermal machine delegates all fuel, coolant, access-port, water-surround and explosion behavior to the pinned Legacy core Reactor class. It requires the native Reactor Access Port for cargo and water on all eight neighboring horizontal blocks. Missing coolant or water may cause a Minecraft explosion. It introduces no separate task or entity scan. The core's inherited reactor behavior needs dedicated runtime and region-boundary tests before any production release; the addon does not claim Folia safety from delegation alone.
+
 ## English language contract
 
 All addon-owned item names, descriptions, lore, guide labels, custom menus, recipe explanations, configuration comments/defaults, messages and console output must be written in clear English. Addon-owned text must not depend on a translation plugin or the server's locale. Native Slimefun and Minecraft interface text continues to follow their own language settings. Future optional translations must have complete English fallbacks; never change an item ID or rewrite stored player items just to translate display text.
@@ -71,7 +84,7 @@ Use `-PpaperApiVersion=26.3.build.273-stable` for the newer API compilation lane
 
 1. Validate the implemented diesel and biofuel refinery chains, including canonical outputs, blocked-output, cargo and restart tests.
 2. Validate the implemented battery, capacitor and long-capacity progression; test over-int charging/discharging, restart and third-party consumers. Audit IDs against all maintained addons.
-3. Validate Quantum Solar and implement reaction and modular generators with bounded work and explicit location ownership.
+3. Validate Quantum Solar, Reaction Generator and Thermal Neutron Reactor. Test coolant depletion, explosion events, access-port transfer and output blockage on disposable worlds; audit region ownership. Implement modular generators only with bounded work and explicit location ownership.
 4. Audit historical item IDs, research, block/menu persistence and migration before enabling legacy upgrade support.
 5. Real server tests for guide, fuel consumption, cargo, restart, blocked outputs and energy accounting; Paper/Purpur first, Folia and Leaf only after explicit scheduler/runtime evidence. Do not add to the official addon bundle until validated.
 

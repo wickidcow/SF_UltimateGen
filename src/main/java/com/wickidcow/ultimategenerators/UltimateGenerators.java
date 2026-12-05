@@ -37,6 +37,7 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
                 BIOFUEL, BIO_GENERATOR, DRAGON_GENERATOR,
                 BIOMASS, BIOMASS_EXTRACTOR, BIO_REFINERY, DIESEL, DIESEL_REFINERY, DIESEL_GENERATOR));
         ids.addAll(StorageSetup.itemIds());
+        ids.addAll(ReactorSetup.itemIds());
         if (new java.util.HashSet<>(ids).size() != ids.size()) {
             getLogger().severe("Duplicate item ID in UltimateGenerators catalogue. Addon disabled.");
             getServer().getPluginManager().disablePlugin(this);
@@ -88,6 +89,7 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
 
         registerRefiningChain(group, pellet);
         StorageSetup.register(this, group);
+        ReactorSetup.register(this, group);
 
         getLogger().info("⚙ UltimateGenerators | Maintained by wickidcow");
         getLogger().info("◆ Report issues: " + getBugTrackerURL());
