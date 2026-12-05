@@ -9,15 +9,21 @@ An independently implemented Java addon for [Slimefun Legacy](https://github.com
 
 The original has an AGPL-3.0 license and a README distribution warning. The later repository is archived and has no license file at the inspected revision. This implementation does not import their source, translations, textures or binaries. Their generator concepts are credited; this repository retains its GPL-3.0 license.
 
-## First development milestone
+## Implemented development milestones
 
 | ID | Item | Nominal operation |
 | --- | --- | --- |
 | SFUG_BIOFUEL_PELLET | Biofuel Pellet | Enhanced Crafting Table fuel |
 | SFUG_BIOFUEL_GENERATOR | Biofuel Generator | 12 J/Slimefun tick, 40-second fuel, 512 J buffer |
 | SFUG_DRAGON_BREATH_GENERATOR | Dragon Breath Generator | 18 J/Slimefun tick, 20-second fuel, 512 J buffer; returns an empty bottle |
+| SFUG_BIOMASS_BRIQUETTE | Biomass Briquette | Made from four dried kelp blocks |
+| SFUG_BIOMASS_EXTRACTOR | Biomass Extractor | 4 J/tick, 128 J buffer, 10-second processing |
+| SFUG_BIOFUEL_REFINERY | Biofuel Refinery | 8 J/tick, 256 J buffer, 10 seconds per briquette; produces a Biofuel Pellet |
+| SFUG_DIESEL_FUEL_CELL | Diesel Fuel Cell | Made from one Slimefun oil bucket |
+| SFUG_DIESEL_REFINERY | Diesel Refinery | 8 J/tick, 256 J buffer, 15-second processing |
+| SFUG_DIESEL_GENERATOR | Diesel Generator | 24 J/tick, 1024 J buffer, 45-second fuel; returns an empty bucket |
 
-Rates and recipes are provisional for balance review. Generators use the core's fuel matching, inventory menus, cargo slots, energy buffer, and byproduct handling; no addon-owned repeating task, entity scan or chunk loading is introduced. English names are registered directly through SlimefunItemStack. There is no GuizhanLibPlugin, Kotlin, CS-CoreLib, upstream updater or telemetry dependency.
+Rates and recipes are provisional for balance review. Generators use the core's fuel matching, inventory menus, cargo slots, energy buffer, and byproduct handling; no addon-owned repeating task, entity scan or chunk loading is introduced. English names are registered directly through SlimefunItemStack. Refineries use the core's AContainer processing and guide recipe display, rather than parallel machine implementations. The original manual Biofuel Pellet crafting recipe remains available. There is no GuizhanLibPlugin, Kotlin, CS-CoreLib, upstream updater or telemetry dependency.
 
 New IDs are intentionally isolated until the old releases' actual IDs and persisted formats have been audited. **Do not replace an older UltimateGenerators installation with this preview**; no automatic migration is implemented.
 
@@ -36,7 +42,7 @@ Use `-PpaperApiVersion=26.3.build.273-stable` for the newer API compilation lane
 
 ## Next milestones
 
-1. Dedicated diesel and biofuel refinery chains with canonical outputs and blocked-output / restart tests.
+1. Validate the implemented diesel and biofuel refinery chains, including canonical outputs, blocked-output, cargo and restart tests.
 2. Capacitor progression and long-capacity validation; collision audit against all maintained addons.
 3. Quantum solar, reaction and modular generators with bounded work and explicit location ownership.
 4. Audit historical item IDs, research, block/menu persistence and migration before enabling legacy upgrade support.

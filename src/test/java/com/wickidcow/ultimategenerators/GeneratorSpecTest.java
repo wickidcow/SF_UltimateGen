@@ -16,6 +16,17 @@ class GeneratorSpecTest {
     }
 
     @Test
+    void nominalFuelBudgetExceedsRefiningCost() {
+        long biomassCost = 4L * 2 * 10;
+        long bioRefiningCost = 8L * 2 * 10;
+        assertEquals(720L, new GeneratorSpec(12, 512, 40).nominalFuelEnergy()
+                - biomassCost - bioRefiningCost);
+        long dieselRefiningCost = 8L * 2 * 15;
+        assertEquals(1920L, new GeneratorSpec(24, 1024, 45).nominalFuelEnergy()
+                - dieselRefiningCost);
+    }
+
+    @Test
     void rejectsNonPositiveFuelAndInvalidBuffer() {
         assertThrows(IllegalArgumentException.class, () -> new GeneratorSpec(0, 512, 40));
         assertThrows(IllegalArgumentException.class, () -> new GeneratorSpec(12, 11, 40));
