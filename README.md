@@ -220,6 +220,12 @@ The Ender column checks two loaded block-cache identities. The Rainbow enclosure
 
 World access requires the owning scheduler context and an already loaded chunk. The generator has no repeating task and uses an inert obsidian shell. Modular generation now also verifies the actual physical module material alongside the cached identity, with same-chunk bounds and ownership checks.
 
+## Slimefun Doctor diagnostics
+
+UltimateGenerators registers a native Legacy `AddonDoctor` provider. Use `/sf doctor addons status` and `/sf doctor addons scan` to check the catalogue. The provider audits expected IDs and ownership, detached native copies from the guide and give factories, canonical recipe output, two-way item similarity, physical stack merging and template immutability. Disabled entries are skipped and counted separately; stack-compatible serialized-byte drift is informational.
+
+Even when an operator runs `/sf doctor addons repair confirm`, this provider reports only and never rewrites player inventories, block records or item templates. No historical migration provider or aliases are registered. The current native test lane checks the provider before/after gameplay and on restart. Regionized or non-owned invocation fails closed pending Folia validation. Existing old items and placed machines require genuine historical fixtures before migration is enabled.
+
 ## English language contract
 
 All addon-owned item names, descriptions, lore, guide labels, custom menus, recipe explanations, configuration comments/defaults, messages and console output must be written in clear English. Addon-owned text must not depend on a translation plugin or the server's locale. Native Slimefun and Minecraft interface text continues to follow their own language settings. Future optional translations must have complete English fallbacks; never change an item ID or rewrite stored player items just to translate display text.

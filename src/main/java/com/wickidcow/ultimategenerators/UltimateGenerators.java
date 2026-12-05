@@ -99,6 +99,7 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
         ExpandedGeneratorSetup.register(this, groups);
         EndlessGenerator.register(this, groups.generators(), getConfig().getBoolean("creative-endless-generator"));
         reportRegistration(ids);
+        CatalogueDoctor.register(this, ids);
 
         getLogger().info("⚙ UltimateGenerators | Maintained by wickidcow");
         getLogger().info("◆ Report issues: " + getBugTrackerURL());

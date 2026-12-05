@@ -4,6 +4,7 @@ import com.xzavier0722.mc.plugin.slimefun4.storage.controller.ASlimefunDataConta
 import com.xzavier0722.mc.plugin.slimefun4.storage.controller.SlimefunBlockData;
 import com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
+import io.github.thebusybiscuit.slimefun4.api.diagnostics.AddonDoctor;
 import io.github.thebusybiscuit.slimefun4.core.attributes.EnergyNetComponent;
 import io.github.thebusybiscuit.slimefun4.core.attributes.EnergyNetProvider;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
@@ -64,7 +65,9 @@ public final class RuntimeProbe extends JavaPlugin {
             heldChunk.addPluginChunkTicket(this);
             Slimefun.getDatabaseManager().getBlockDataController().getChunkData(heldChunk);
             if ("first".equals(phase)) {
+                verifyDoctor();
                 exercise(world);
+                verifyDoctor();
                 pass(phase);
             } else {
                 verifyRestart(world, 0);
@@ -399,10 +402,30 @@ public final class RuntimeProbe extends JavaPlugin {
                     "Restart lost extra-slot byproduct");
             check(activeCrystal((EnergyNetProvider) item(ENDER), ender, enderData),
                     "Persisted crystal association was not restored");
+            verifyDoctor();
             pass("restart");
         } catch (Throwable failure) {
             fail("restart", failure);
         }
+    }
+
+    private static void verifyDoctor() {
+        var provider = Bukkit.getServicesManager().getRegistrations(AddonDoctor.class).stream()
+                .filter(registration -> registration.getPlugin().getName().equals("UltimateGenerators"))
+                .map(registration -> registration.getProvider()).findFirst()
+                .orElseThrow(() -> new IllegalStateException("Addon Doctor provider missing"));
+        byte[] before = item(PHI).getItem().serializeAsBytes();
+        for (boolean repair : new boolean[] {false, true}) {
+            var report = provider.runDoctor(repair);
+            check(report.getScannedEntries() == 48 && report.isRepairMode() == repair,
+                    "Doctor catalogue scan count or mode mismatch");
+            check(report.getIssuesFound() == 0 && report.getFailures() == 0,
+                    "Doctor catalogue identity issues: " + report.getDetails());
+            check(report.getRepairedEntries() == 0,
+                    "Doctor provider must remain read-only even with repair requested");
+        }
+        check(Arrays.equals(before, item(PHI).getItem().serializeAsBytes()),
+                "Doctor changed registered capacitor template");
     }
 
     private static boolean ready(SlimefunBlockData data) {

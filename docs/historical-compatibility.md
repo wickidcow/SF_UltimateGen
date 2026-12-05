@@ -73,3 +73,7 @@ The rewrite's modular setup was commented out. The original includes an enhancer
 5. Implement a read-only report first, then an explicit backed-up opt-in conversion with round-trip and rollback tests. Unsupported records remain unchanged. Slimefun Doctor should not mistake this inventory for a migration authorization.
 
 No historical aliases are registered and no automatic migration is enabled by this development change.
+
+## Doctor integration
+
+The addon now exposes a read-only `AddonDoctor` service for its current catalogue and detached canonical copies. This is not a historical migration provider. A matching old identifier remains only a design candidate until genuine source and state fixtures establish safe conversion.
