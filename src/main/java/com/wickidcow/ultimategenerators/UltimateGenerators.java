@@ -32,9 +32,17 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
 
     @Override
     public void onEnable() {
-        // Fail before registering any group or menu if another addon owns one of our IDs.
-        for (String id : new String[] {BIOFUEL, BIO_GENERATOR, DRAGON_GENERATOR,
-                BIOMASS, BIOMASS_EXTRACTOR, BIO_REFINERY, DIESEL, DIESEL_REFINERY, DIESEL_GENERATOR}) {
+        // Check the entire addon catalogue before registering any group or machine menu.
+        java.util.List<String> ids = new java.util.ArrayList<>(java.util.List.of(
+                BIOFUEL, BIO_GENERATOR, DRAGON_GENERATOR,
+                BIOMASS, BIOMASS_EXTRACTOR, BIO_REFINERY, DIESEL, DIESEL_REFINERY, DIESEL_GENERATOR));
+        ids.addAll(StorageSetup.itemIds());
+        if (new java.util.HashSet<>(ids).size() != ids.size()) {
+            getLogger().severe("Duplicate item ID in UltimateGenerators catalogue. Addon disabled.");
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        for (String id : ids) {
             if (SlimefunItem.getById(id) != null) {
                 getLogger().severe("Conflicting Slimefun item ID: " + id + ". Addon disabled.");
                 getServer().getPluginManager().disablePlugin(this);
@@ -79,6 +87,7 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
                 }, DRAGON_SPEC, item(Material.DRAGON_BREATH), item(Material.GLASS_BOTTLE)).register(this);
 
         registerRefiningChain(group, pellet);
+        StorageSetup.register(this, group);
 
         getLogger().info("⚙ UltimateGenerators | Maintained by wickidcow");
         getLogger().info("◆ Report issues: " + getBugTrackerURL());

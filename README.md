@@ -27,6 +27,27 @@ Rates and recipes are provisional for balance review. Generators use the core's 
 
 New IDs are intentionally isolated until the old releases' actual IDs and persisted formats have been audited. **Do not replace an older UltimateGenerators installation with this preview**; no automatic migration is implemented.
 
+## Advanced energy equipment
+
+Four crafting-only battery upgrades (Advanced, Alpha, Beta and Gamma) and an Electricity Storage Unit are required for the storage progression. These are not handheld rechargeable tools.
+
+| Electricity storage | Nominal capacity (J) |
+| --- | ---: |
+| Basic | 1,048,576 |
+| Advanced | 4,194,304 |
+| Alpha | 16,777,216 |
+| Beta | 67,108,864 |
+| Gamma | 268,435,456 |
+| Lambda | 1,073,741,824 |
+| Kappa | 2,147,483,648 |
+| Phi | 4,294,967,296 |
+
+The eight storage tiers delegate persistence and transfer to the native Legacy capacitor implementation. Their exact capacity is exposed through its long API; the legacy integer getter saturates instead of overflowing. Kappa and Phi are experimental until native runtime transfer, restart persistence and addon compatibility are verified beyond the signed integer boundary. Static block shells are used instead of copied custom head textures; the core still controls its charge-update callbacks.
+
+The Quantum Solar Generator produces a nominal 1,024 J/s by day and 512 J/s at night or in storm conditions with sky access. It uses the core SolarGenerator, has no internal buffer and defaults to zero production outside the Overworld. The core's existing other-dimensions setting may change this behavior.
+
+All equipment recipes, rates and capacities remain provisional. Existing legacy IDs have not been remapped.
+
 ## English language contract
 
 All addon-owned item names, descriptions, lore, guide labels, custom menus, recipe explanations, configuration comments/defaults, messages and console output must be written in clear English. Addon-owned text must not depend on a translation plugin or the server's locale. Native Slimefun and Minecraft interface text continues to follow their own language settings. Future optional translations must have complete English fallbacks; never change an item ID or rewrite stored player items just to translate display text.
@@ -49,8 +70,8 @@ Use `-PpaperApiVersion=26.3.build.273-stable` for the newer API compilation lane
 ## Next milestones
 
 1. Validate the implemented diesel and biofuel refinery chains, including canonical outputs, blocked-output, cargo and restart tests.
-2. Capacitor progression and long-capacity validation; collision audit against all maintained addons.
-3. Quantum solar, reaction and modular generators with bounded work and explicit location ownership.
+2. Validate the implemented battery, capacitor and long-capacity progression; test over-int charging/discharging, restart and third-party consumers. Audit IDs against all maintained addons.
+3. Validate Quantum Solar and implement reaction and modular generators with bounded work and explicit location ownership.
 4. Audit historical item IDs, research, block/menu persistence and migration before enabling legacy upgrade support.
 5. Real server tests for guide, fuel consumption, cargo, restart, blocked outputs and energy accounting; Paper/Purpur first, Folia and Leaf only after explicit scheduler/runtime evidence. Do not add to the official addon bundle until validated.
 
