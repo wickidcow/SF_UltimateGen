@@ -1,6 +1,5 @@
 package com.wickidcow.ultimategenerators;
 
-import io.github.thebusybiscuit.slimefun4.api.items.ItemGroup;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
@@ -25,14 +24,14 @@ final class ReactorSetup {
         return List.of(REACTION, HEAVY_WATER, REFINERY, MODERATOR, COOLANT, THERMAL);
     }
 
-    static void register(UltimateGenerators addon, ItemGroup group) {
+    static void register(UltimateGenerators addon, GuideGroups groups) {
         SlimefunItemStack reaction = new SlimefunItemStack(REACTION, Material.GREEN_TERRACOTTA,
                 "&aReaction Generator",
                 "&7Energy buffer: &e" + ReactorBalance.REACTION_CAPACITY + " J",
                 "&7Nominal generation: &e" + (2L * ReactorBalance.REACTION_OUTPUT) + " J/s",
                 "&7Fuel: Tiny Uranium, Small Uranium or Uranium",
                 "&7No coolant required");
-        new ReactionGenerator(group, reaction, new ItemStack[] {
+        new ReactionGenerator(groups.generators(), reaction, new ItemStack[] {
                 SlimefunItems.LEAD_INGOT, SlimefunItems.ELECTRIC_MOTOR, SlimefunItems.LEAD_INGOT,
                 SlimefunItems.HEATING_COIL, SlimefunItems.HARDENED_GLASS, SlimefunItems.HEATING_COIL,
                 SlimefunItems.BASIC_CIRCUIT_BOARD, SlimefunItems.MEDIUM_CAPACITOR, SlimefunItems.BASIC_CIRCUIT_BOARD
@@ -51,10 +50,10 @@ final class ReactorSetup {
         ItemStack waterBucket = new ItemStack(Material.WATER_BUCKET);
         ItemStack[] waterRecipe = new ItemStack[9];
         waterRecipe[4] = waterBucket.clone();
-        new SlimefunItem(group, water,
+        new SlimefunItem(groups.components(), water,
                 new RecipeType(new NamespacedKey(addon, "heavy_water_refining"), refinery),
                 waterRecipe).register(addon);
-        new FuelRefinery(group, refinery, new ItemStack[] {
+        new FuelRefinery(groups.machines(), refinery, new ItemStack[] {
                 SlimefunItems.HARDENED_GLASS, null, SlimefunItems.HARDENED_GLASS,
                 SlimefunItems.HEATING_COIL, SlimefunItems.ELECTRIC_DUST_WASHER_2, SlimefunItems.HEATING_COIL,
                 SlimefunItems.BASIC_CIRCUIT_BOARD, SlimefunItems.MEDIUM_CAPACITOR, SlimefunItems.BASIC_CIRCUIT_BOARD
@@ -63,7 +62,7 @@ final class ReactorSetup {
 
         SlimefunItemStack moderator = new SlimefunItemStack(MODERATOR, Material.ECHO_SHARD,
                 "&bNeutron Moderator", "&7Crafting component for the Thermal Neutron Reactor");
-        new SlimefunItem(group, moderator, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[] {
+        new SlimefunItem(groups.components(), moderator, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[] {
                 SlimefunItems.HARDENED_GLASS, water, SlimefunItems.HARDENED_GLASS,
                 water, SlimefunItems.CARBON_CHUNK, water,
                 SlimefunItems.HARDENED_GLASS, water, SlimefunItems.HARDENED_GLASS
@@ -73,7 +72,7 @@ final class ReactorSetup {
                 "&bThermal Neutron Reactor Coolant Cell",
                 "&7Consumed during reactor operation",
                 "&7Keep the reactor supplied with coolant");
-        SlimefunItem registeredCoolant = new SlimefunItem(group, coolant,
+        SlimefunItem registeredCoolant = new SlimefunItem(groups.components(), coolant,
                 RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[] {
                     null, water, null,
                     null, SlimefunItems.REACTOR_COOLANT_CELL, null,
@@ -94,7 +93,7 @@ final class ReactorSetup {
                 "&cKeep water around all eight adjacent horizontal blocks",
                 "&cMissing water or coolant can cause an explosion",
                 "&7Use the native Reactor Access Port for automation");
-        new ThermalNeutronReactor(group, thermal, new ItemStack[] {
+        new ThermalNeutronReactor(groups.modular(), thermal, new ItemStack[] {
                 SlimefunItems.BLISTERING_INGOT_3, SlimefunItems.CARBONADO_EDGED_CAPACITOR,
                 SlimefunItems.BLISTERING_INGOT_3,
                 SlimefunItems.REINFORCED_PLATE, moderator, SlimefunItems.REINFORCED_PLATE,

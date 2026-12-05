@@ -33,19 +33,19 @@ final class StorageSetup {
         return List.copyOf(ids);
     }
 
-    static void register(UltimateGenerators addon, ItemGroup group) {
-        SlimefunItemStack advanced = component(addon, group, ADVANCED_BATTERY, Material.IRON_INGOT,
+    static void register(UltimateGenerators addon, GuideGroups groups) {
+        SlimefunItemStack advanced = component(addon, groups.components(), ADVANCED_BATTERY, Material.IRON_INGOT,
                 "Advanced Battery", SlimefunItems.BATTERY, SlimefunItems.STEEL_PLATE);
-        SlimefunItemStack alpha = component(addon, group, ALPHA_BATTERY, Material.GOLD_INGOT,
+        SlimefunItemStack alpha = component(addon, groups.components(), ALPHA_BATTERY, Material.GOLD_INGOT,
                 "Alpha Battery", advanced, SlimefunItems.GOLD_24K);
-        SlimefunItemStack beta = component(addon, group, BETA_BATTERY, Material.DIAMOND,
+        SlimefunItemStack beta = component(addon, groups.components(), BETA_BATTERY, Material.DIAMOND,
                 "Beta Battery", alpha, SlimefunItems.SYNTHETIC_DIAMOND);
-        SlimefunItemStack gamma = component(addon, group, GAMMA_BATTERY, Material.AMETHYST_SHARD,
+        SlimefunItemStack gamma = component(addon, groups.components(), GAMMA_BATTERY, Material.AMETHYST_SHARD,
                 "Gamma Battery", beta, SlimefunItems.CARBONADO);
 
         SlimefunItemStack unit = new SlimefunItemStack(UNIT, Material.QUARTZ,
                 "&bElectricity Storage Unit", "&7Crafting component for energy storage");
-        new SlimefunItem(group, unit, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[] {
+        new SlimefunItem(groups.components(), unit, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[] {
                 SlimefunItems.REINFORCED_PLATE, advanced, SlimefunItems.REINFORCED_PLATE,
                 SlimefunItems.REDSTONE_ALLOY, SlimefunItems.ADVANCED_CIRCUIT_BOARD, SlimefunItems.REDSTONE_ALLOY,
                 SlimefunItems.REINFORCED_PLATE, advanced, SlimefunItems.REINFORCED_PLATE
@@ -68,7 +68,7 @@ final class StorageSetup {
                     unit, previous, unit,
                     SlimefunItems.REINFORCED_PLATE, batteries[index], SlimefunItems.REINFORCED_PLATE
             };
-            new StorageCapacitor(group, tier, storage, recipe).register(addon);
+            new StorageCapacitor(groups.storage(), tier, storage, recipe).register(addon);
             if (tier == StorageTier.ALPHA) {
                 alphaStorage = storage;
             }
@@ -82,7 +82,7 @@ final class StorageSetup {
                 "&7Requires clear sky access in the Overworld",
                 "&7Other dimensions: disabled by default",
                 "&7No fuel required");
-        new SolarGenerator(group, DAY_OUTPUT, NIGHT_OUTPUT, solar,
+        new SolarGenerator(groups.generators(), DAY_OUTPUT, NIGHT_OUTPUT, solar,
                 RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[] {
                     SlimefunItems.SOLAR_GENERATOR_4, gamma, SlimefunItems.SOLAR_GENERATOR_4,
                     SlimefunItems.ADVANCED_CIRCUIT_BOARD, alphaStorage, SlimefunItems.ADVANCED_CIRCUIT_BOARD,

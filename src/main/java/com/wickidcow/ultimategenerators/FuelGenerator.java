@@ -9,7 +9,7 @@ import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 
 /** Delegates fuel processing, menus, cargo and energy accounting to Slimefun Legacy. */
-final class FuelGenerator extends AGenerator {
+class FuelGenerator extends AGenerator {
 
     FuelGenerator(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe,
                   GeneratorSpec spec, ItemStack fuel, ItemStack byproduct) {

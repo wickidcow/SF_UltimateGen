@@ -1,18 +1,13 @@
 package com.wickidcow.ultimategenerators;
 
 import io.github.thebusybiscuit.slimefun4.api.SlimefunAddon;
-import io.github.thebusybiscuit.slimefun4.api.items.ItemGroup;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
 import io.github.thebusybiscuit.slimefun4.implementation.SlimefunItems;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class UltimateGenerators extends JavaPlugin implements SlimefunAddon {
@@ -38,6 +33,7 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
                 BIOMASS, BIOMASS_EXTRACTOR, BIO_REFINERY, DIESEL, DIESEL_REFINERY, DIESEL_GENERATOR));
         ids.addAll(StorageSetup.itemIds());
         ids.addAll(ReactorSetup.itemIds());
+        ids.addAll(ModularSetup.itemIds());
         if (new java.util.HashSet<>(ids).size() != ids.size()) {
             getLogger().severe("Duplicate item ID in UltimateGenerators catalogue. Addon disabled.");
             getServer().getPluginManager().disablePlugin(this);
@@ -51,23 +47,17 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
             }
         }
 
-        ItemStack icon = new ItemStack(Material.BLAST_FURNACE);
-        ItemMeta meta = icon.getItemMeta();
-        meta.displayName(Component.text("Ultimate Generators", NamedTextColor.GOLD)
-                .decoration(TextDecoration.ITALIC, false));
-        icon.setItemMeta(meta);
-        ItemGroup group = new ItemGroup(new NamespacedKey(this, "generators"), icon);
-        group.register(this);
+        GuideGroups groups = GuideGroups.create(this);
 
         SlimefunItemStack pellet = new SlimefunItemStack(BIOFUEL, Material.PAPER,
                 "&aBiofuel Pellet", "&7Compressed plant-based generator fuel");
-        new SlimefunItem(group, pellet, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[] {
+        new SlimefunItem(groups.components(), pellet, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[] {
                 item(Material.DRIED_KELP_BLOCK), item(Material.SUGAR), item(Material.DRIED_KELP_BLOCK),
                 item(Material.SUGAR), item(Material.CHARCOAL), item(Material.SUGAR),
                 item(Material.DRIED_KELP_BLOCK), item(Material.SUGAR), item(Material.DRIED_KELP_BLOCK)
         }).register(this);
 
-        new FuelGenerator(group,
+        new FuelGenerator(groups.generators(),
                 generatorItem(BIO_GENERATOR, Material.LIME_TERRACOTTA, "&aBiofuel Generator", BIO_SPEC,
                         "Biofuel Pellet", "None"),
                 new ItemStack[] {
@@ -77,7 +67,7 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
                         SlimefunItems.REINFORCED_PLATE
                 }, BIO_SPEC, pellet, null).register(this);
 
-        new FuelGenerator(group,
+        new FuelGenerator(groups.generators(),
                 generatorItem(DRAGON_GENERATOR, Material.MAGENTA_TERRACOTTA,
                         "&dDragon Breath Generator", DRAGON_SPEC, "Dragon Breath", "Glass Bottle"),
                 new ItemStack[] {
@@ -87,15 +77,16 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
                         SlimefunItems.REINFORCED_PLATE
                 }, DRAGON_SPEC, item(Material.DRAGON_BREATH), item(Material.GLASS_BOTTLE)).register(this);
 
-        registerRefiningChain(group, pellet);
-        StorageSetup.register(this, group);
-        ReactorSetup.register(this, group);
+        registerRefiningChain(groups, pellet);
+        StorageSetup.register(this, groups);
+        ReactorSetup.register(this, groups);
+        ModularSetup.register(this, groups);
 
         getLogger().info("⚙ UltimateGenerators | Maintained by wickidcow");
         getLogger().info("◆ Report issues: " + getBugTrackerURL());
     }
 
-    private void registerRefiningChain(ItemGroup group, SlimefunItemStack pellet) {
+    private void registerRefiningChain(GuideGroups groups, SlimefunItemStack pellet) {
         SlimefunItemStack biomass = new SlimefunItemStack(BIOMASS, Material.CLAY_BALL,
                 "&aBiomass Briquette", "&7Processed plant material");
         SlimefunItemStack extractor = machineItem(BIOMASS_EXTRACTOR, Material.GREEN_TERRACOTTA,
@@ -111,17 +102,17 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
         RecipeType biomassRecipe = new RecipeType(new NamespacedKey(this, "biomass_extraction"), extractor);
         RecipeType dieselRecipe = new RecipeType(new NamespacedKey(this, "diesel_refining"), dieselRefinery);
         // These recipe types describe real machine recipes; they are not hand crafting callbacks.
-        new SlimefunItem(group, biomass, biomassRecipe, centered(plantMaterial)).register(this);
-        new SlimefunItem(group, diesel, dieselRecipe, centered(SlimefunItems.OIL_BUCKET)).register(this);
+        new SlimefunItem(groups.components(), biomass, biomassRecipe, centered(plantMaterial)).register(this);
+        new SlimefunItem(groups.components(), diesel, dieselRecipe, centered(SlimefunItems.OIL_BUCKET)).register(this);
 
-        new FuelRefinery(group, extractor, machineRecipe(Material.COMPOSTER),
+        new FuelRefinery(groups.machines(), extractor, machineRecipe(Material.COMPOSTER),
                 128, 4, 10, plantMaterial, biomass).register(this);
-        new FuelRefinery(group, bioRefinery, machineRecipe(Material.FURNACE),
+        new FuelRefinery(groups.machines(), bioRefinery, machineRecipe(Material.FURNACE),
                 256, 8, 10, biomass, pellet).register(this);
-        new FuelRefinery(group, dieselRefinery, machineRecipe(Material.BLAST_FURNACE),
+        new FuelRefinery(groups.machines(), dieselRefinery, machineRecipe(Material.BLAST_FURNACE),
                 256, 8, 15, SlimefunItems.OIL_BUCKET, diesel).register(this);
 
-        new FuelGenerator(group,
+        new FuelGenerator(groups.generators(),
                 generatorItem(DIESEL_GENERATOR, Material.GRAY_TERRACOTTA, "&eDiesel Generator", DIESEL_SPEC,
                         "Diesel Fuel Cell", "Empty Bucket"),
                 new ItemStack[] {

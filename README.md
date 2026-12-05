@@ -61,6 +61,15 @@ All equipment recipes, rates and capacities remain provisional. Existing legacy 
 
 These are independent gameplay implementations; the new Heavy Water Canister uses a non-fluid material to avoid vanilla bucket behavior and is not an old-stack migration. Reaction and thermal rates use the original concepts as balance references. The thermal machine delegates all fuel, coolant, access-port, water-surround and explosion behavior to the pinned Legacy core Reactor class. It requires the native Reactor Access Port for cargo and water on all eight neighboring horizontal blocks. Missing coolant or water may cause a Minecraft explosion. It introduces no separate task or entity scan. The core's inherited reactor behavior needs dedicated runtime and region-boundary tests before any production release; the addon does not claim Folia safety from delegation alone.
 
+## Modular generator previews and guide
+
+The survival guide uses the native nested item group with five child categories: Components and Fuels, Processing Machines, Generators, Electricity Storage, and Modular Generators. The original `generators` group key remains attached to the normal generator category. Search remains native to Slimefun. Cheat-mode category navigation and in-game layout are not yet tested.
+
+- Ender Crystal Generator: 512 J/s nominal, 14,336 J buffer. Fuel: Complex Ender Rune; returns Stone Chunk. Place the generator directly above its registered Base, with the registered Stabilizer immediately below the Base.
+- Rainbow Reactor: 1,536 J/s nominal, 32,768 J buffer. Fuel: Rainbow Alloy; returns Magnesium Dust. Place the generator above four consecutive registered Reinforced Rainbow Glass blocks.
+
+Only two or four loaded block-cache identities are inspected per generation call. Missing, unloaded, removed, disabled or incorrectly ordered modules pause native fuel processing. All locations share the generator's X/Z chunk; the code does not scan entities, force-load chunks, or create repeating tasks. Actual world/cache reconciliation, fuel pause/resume and region safety remain runtime gates. This preview deliberately does not reproduce the original live crystal enhancement, giant Rainbow enclosure, weather bonus or blast-resistant glass. Those are parity tasks, not implemented features. Recipes and rates are provisional.
+
 ## English language contract
 
 All addon-owned item names, descriptions, lore, guide labels, custom menus, recipe explanations, configuration comments/defaults, messages and console output must be written in clear English. Addon-owned text must not depend on a translation plugin or the server's locale. Native Slimefun and Minecraft interface text continues to follow their own language settings. Future optional translations must have complete English fallbacks; never change an item ID or rewrite stored player items just to translate display text.
@@ -84,7 +93,7 @@ Use `-PpaperApiVersion=26.3.build.273-stable` for the newer API compilation lane
 
 1. Validate the implemented diesel and biofuel refinery chains, including canonical outputs, blocked-output, cargo and restart tests.
 2. Validate the implemented battery, capacitor and long-capacity progression; test over-int charging/discharging, restart and third-party consumers. Audit IDs against all maintained addons.
-3. Validate Quantum Solar, Reaction Generator and Thermal Neutron Reactor. Test coolant depletion, explosion events, access-port transfer and output blockage on disposable worlds; audit region ownership. Implement modular generators only with bounded work and explicit location ownership.
+3. Validate Quantum Solar, Reaction Generator and Thermal Neutron Reactor. Test coolant depletion, explosion events, access-port transfer and output blockage on disposable worlds; audit region ownership. Validate the new modular column previews, then address remaining live crystal, Rainbow structure and Endless Generator parity with bounded work and explicit location ownership.
 4. Audit historical item IDs, research, block/menu persistence and migration before enabling legacy upgrade support.
 5. Real server tests for guide, fuel consumption, cargo, restart, blocked outputs and energy accounting; Paper/Purpur first, Folia and Leaf only after explicit scheduler/runtime evidence. Do not add to the official addon bundle until validated.
 
