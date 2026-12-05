@@ -101,7 +101,7 @@ Item identity must remain independent of presentation. Language fixes must not c
 
 | Server software | Status |
 | --- | --- |
-| Paper 1.21.11 / 26.3 | 🧪 Development API targets; runtime and gameplay validation required |
+| Paper 1.21.11 / 26.3 | ✅ Two native startup/restart cycles passed; deeper gameplay validation in progress |
 | Purpur | 🧪 Planned runtime validation |
 | Folia | ⚠️ Experimental target; region safety not certified |
 | Leaf | ⚠️ Planned compatibility evaluation |
@@ -217,7 +217,7 @@ echo '1be90c31dd69f42c3508e81b5575d38c57cdc12a9aa03923cf4d6774d1dc5f73  .deps/Sl
 gradle clean build
 ```
 
-Use `-PpaperApiVersion=26.3.build.273-stable` for the newer API compilation lane. The 26.3 API build is pinned; the 1.21.11 coordinate remains a snapshot, so compile evidence must record the resolved version, and a production release needs an exact tested server/core pair. The CI artifact is a standalone addon jar, not a shaded copy of Slimefun. A separate native smoke stage boots the pinned published core and exact addon jar twice in an isolated disposable server, checks registration and clean process exit, and preserves the exact server build and SHA-256 receipts plus both logs. It is a startup/restart check only, not a gameplay or migration test.
+Use `-PpaperApiVersion=26.3.build.273-stable` for the newer API compilation lane. The 26.3 API build is pinned; the 1.21.11 coordinate remains a snapshot, so compile evidence must record the resolved version, and a production release needs an exact tested server/core pair. The CI artifact is a standalone addon jar, not a shaded copy of Slimefun. A separate native smoke stage boots the pinned published core and exact addon jar twice in an isolated disposable server, checks registration and clean process exit, and preserves the exact server build and SHA-256 receipts plus both logs. The 38-item revision passed both native startup/restart gates in [run 47522308204](https://github.com/wickidcow/SF_UltimateGen/actions/runs/47522308204). The next CI-only probe exercises the registered provider and ticker methods in a disposable world: Dragon Breath fuel/bottle conservation, full buffer and blocked output handling, biomass refining and canonical output, physical module changes, creative default-off behavior, and long charge/completed inventory persistence across restart. The probe is built as a separate test plugin and is never shipped in the addon JAR. Player placement, guide clicks, actual energy-network/cargo transfer, in-flight persistence and historical migration require separate validation. These new gameplay checks are not claimed as passing until the exact-revision run reports success.
 
 ## Next milestones
 

@@ -44,7 +44,7 @@ jobs:
       - name: Compile and run tests
         run: |
           set -euo pipefail
-          gradle clean build --no-daemon -PpaperApiVersion='${{ matrix.api }}'
+          gradle clean build runtimeProbeJar --no-daemon -PpaperApiVersion='${{ matrix.api }}'
           gradle dependencyInsight --dependency io.papermc.paper:paper-api --configuration compileClasspath --no-daemon -PpaperApiVersion='${{ matrix.api }}' >> "$GITHUB_STEP_SUMMARY"
       - name: Verify standalone jar and Java 21 bytecode
         run: |
@@ -56,6 +56,7 @@ jobs:
               assert jar.testzip() is None
               names = jar.namelist()
               assert "plugin.yml" in names
+              assert not any(name.startswith("com/wickidcow/ultimategenerators/probe/") for name in names), "CI probe must never ship"
               assert "com/wickidcow/ultimategenerators/UltimateGenerators.class" in names
               for name in names:
                   if name.endswith(".class"):
@@ -94,6 +95,7 @@ jobs:
           if [[ -n "$PAPER_BUILD" ]]; then args+=(--paper-build "$PAPER_BUILD"); fi
           python3 scripts/paper_smoke.py --minecraft "$MINECRAFT_VERSION" "${args[@]}" \
             --core .deps/Slimefun-Legacy.jar --addon dist/UltimateGenerators-0.1.0-SNAPSHOT-${{ matrix.lane }}.jar \
+            --probe build/runtime-probe/UltimateGeneratorsRuntimeProbe.jar \
             --work build/native-smoke
       - name: Upload native runtime evidence
         uses: actions/upload-artifact@v7

@@ -1,0 +1,304 @@
+package com.wickidcow.ultimategenerators.probe;
+
+import com.xzavier0722.mc.plugin.slimefun4.storage.controller.ASlimefunDataContainer;
+import com.xzavier0722.mc.plugin.slimefun4.storage.controller.SlimefunBlockData;
+import com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils;
+import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
+import io.github.thebusybiscuit.slimefun4.core.attributes.EnergyNetComponent;
+import io.github.thebusybiscuit.slimefun4.core.attributes.EnergyNetProvider;
+import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
+import java.util.Objects;
+import java.util.logging.Level;
+import me.mrCookieSlime.Slimefun.api.inventory.BlockMenu;
+import org.bukkit.Bukkit;
+import org.bukkit.Chunk;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.ConsoleCommandSender;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.java.JavaPlugin;
+
+/** Disposable Paper-only probe. Never packaged inside the addon. */
+public final class RuntimeProbe extends JavaPlugin {
+    private static final String PHI = "SFUG_PHI_ELECTRICITY_STORAGE";
+    private static final String DRAGON = "SFUG_DRAGON_BREATH_GENERATOR";
+    private static final String EXTRACTOR = "SFUG_BIOMASS_EXTRACTOR";
+    private static final String BIOMASS = "SFUG_BIOMASS_BRIQUETTE";
+    private static final String ENDER = "SFUG_ENDER_CRYSTAL_GENERATOR";
+    private static final String BASE = "SFUG_ENDER_CRYSTAL_GENERATOR_BASE";
+    private static final String STABILIZER = "SFUG_ENDER_CRYSTAL_GENERATOR_STABILIZER";
+    private static final String RUNE = "SFUG_RUNE_COMPLEX_ENDER";
+    private static final long RESTART_CHARGE = 3_294_967_296L;
+    private Chunk heldChunk;
+    private boolean started;
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!(sender instanceof ConsoleCommandSender) || !Boolean.getBoolean("sfug.runtime.probe")
+                || args.length != 1 || !("first".equals(args[0]) || "restart".equals(args[0])) || started) {
+            return true;
+        }
+        started = true;
+        String phase = args[0];
+        try {
+            World world = Objects.requireNonNull(Bukkit.getWorld("smoke-world"), "Disposable world missing");
+            check(Bukkit.getOnlinePlayers().isEmpty(), "Probe requires an empty disposable server");
+            check(!Slimefun.getSchedulerService().isFolia(), "This probe is Paper-only");
+            Slimefun.getTickerTask().pauseItemTicker(EXTRACTOR);
+            heldChunk = world.getChunkAt(256, 256);
+            heldChunk.addPluginChunkTicket(this);
+            Slimefun.getDatabaseManager().getBlockDataController().getChunkData(heldChunk);
+            if ("first".equals(phase)) {
+                exercise(world);
+                pass(phase);
+            } else {
+                verifyRestart(world, 0);
+            }
+        } catch (Throwable failure) {
+            fail(phase, failure);
+        }
+        return true;
+    }
+
+    @Override
+    public void onDisable() {
+        if (heldChunk != null) {
+            heldChunk.removePluginChunkTicket(this);
+        }
+    }
+
+    private void exercise(World world) {
+        Location storage = at(world, 0, 72);
+        SlimefunBlockData storageData = place(storage, PHI);
+        EnergyNetComponent capacitor = (EnergyNetComponent) item(PHI);
+        check(capacitor.getCapacityLong() == 4_294_967_296L, "Phi long capacity mismatch");
+        check(capacitor.getCapacity() == Integer.MAX_VALUE, "Phi legacy capacity must saturate");
+        capacitor.setCharge(storage, 3_000_000_000L, storageData);
+        capacitor.addCharge(storage, 2_000_000_000L, storageData);
+        check(charge(capacitor, storage, storageData) == 4_294_967_296L, "Long charge did not clamp");
+        capacitor.removeCharge(storage, 1_000_000_000L, storageData);
+        check(charge(capacitor, storage, storageData) == RESTART_CHARGE, "Long discharge mismatch");
+
+        // Drive the real registered generator provider, not a substitute fuel simulator.
+        Location dragon = at(world, 2, 72);
+        SlimefunBlockData dragonData = place(dragon, DRAGON);
+        BlockMenu dragonMenu = menu(dragonData);
+        EnergyNetProvider provider = (EnergyNetProvider) item(DRAGON);
+        dragonMenu.replaceExistingItem(19, new ItemStack(Material.DRAGON_BREATH, 2));
+        blockOutputs(dragonMenu);
+        check(output(provider, dragon, dragonData) == 0 && amount(dragonMenu, 19) == 2,
+                "Blocked output consumed fuel");
+        clearOutputs(dragonMenu);
+        check(output(provider, dragon, dragonData) == 0 && amount(dragonMenu, 19) == 1,
+                "Starting one fuel operation must consume exactly one breath");
+        provider.setCharge(dragon, 512L, dragonData);
+        for (int i = 0; i < 4; i++) {
+            check(output(provider, dragon, dragonData) == 0, "Full generator buffer advanced fuel");
+        }
+        provider.setCharge(dragon, 0L, dragonData);
+        long generated = 0;
+        for (int i = 0; i < 40; i++) {
+            generated += output(provider, dragon, dragonData);
+        }
+        check(generated == 720L, "Dragon fuel produced incorrect total energy: " + generated);
+        blockOutputs(dragonMenu);
+        for (int i = 0; i < 3; i++) {
+            check(output(provider, dragon, dragonData) == 0 && amount(dragonMenu, 19) == 1,
+                    "Finished blocked operation consumed or generated extra fuel");
+        }
+        clearOutputs(dragonMenu);
+        check(output(provider, dragon, dragonData) == 0, "Completing fuel generated extra energy");
+        check(quantity(dragonMenu, Material.GLASS_BOTTLE) == 1 && amount(dragonMenu, 19) == 1,
+                "Dragon Breath must return exactly one bottle and retain the second fuel");
+
+        // Tick the native AContainer handler while its automatic ticker is paused.
+        Location extractor = at(world, 4, 72);
+        SlimefunBlockData extractorData = place(extractor, EXTRACTOR);
+        SlimefunItem extractorItem = item(EXTRACTOR);
+        BlockMenu extractorMenu = menu(extractorData);
+        EnergyNetComponent machine = (EnergyNetComponent) extractorItem;
+        machine.setCharge(extractor, 128L, extractorData);
+        extractorMenu.replaceExistingItem(19, new ItemStack(Material.DRIED_KELP_BLOCK, 4));
+        blockOutputs(extractorMenu);
+        tick(extractorItem, extractor, extractorData);
+        check(amount(extractorMenu, 19) == 4 && charge(machine, extractor, extractorData) == 128L,
+                "Blocked refinery start consumed input or energy");
+        clearOutputs(extractorMenu);
+        tick(extractorItem, extractor, extractorData);
+        check(amount(extractorMenu, 19) == 0, "Refinery did not consume four kelp blocks");
+        for (int i = 0; i < 20; i++) {
+            tick(extractorItem, extractor, extractorData);
+        }
+        check(charge(machine, extractor, extractorData) == 48L, "Refinery energy cost mismatch");
+        blockOutputs(extractorMenu);
+        for (int i = 0; i < 3; i++) {
+            tick(extractorItem, extractor, extractorData);
+        }
+        check(charge(machine, extractor, extractorData) == 48L, "Completed refinery charged while blocked");
+        clearOutputs(extractorMenu);
+        tick(extractorItem, extractor, extractorData);
+        verifyBiomass(extractorMenu);
+        tick(extractorItem, extractor, extractorData);
+        verifyBiomass(extractorMenu);
+
+        // Real module placement data and physical material checks.
+        Location ender = at(world, 6, 72);
+        SlimefunBlockData enderData = place(ender, ENDER);
+        BlockMenu enderMenu = menu(enderData);
+        EnergyNetProvider modular = (EnergyNetProvider) item(ENDER);
+        enderMenu.replaceExistingItem(19, item(RUNE).getItem().clone());
+        check(output(modular, ender, enderData) == 0 && amount(enderMenu, 19) == 1,
+                "Incomplete module column consumed a rune");
+        Location base = at(world, 6, 71);
+        place(base, BASE);
+        place(at(world, 6, 70), STABILIZER);
+        check(output(modular, ender, enderData) == 0 && amount(enderMenu, 19) == 0,
+                "Valid column did not start exactly one rune");
+        check(output(modular, ender, enderData) == 256, "Valid module generation mismatch");
+        base.getBlock().setType(Material.STONE, false);
+        for (int i = 0; i < 3; i++) {
+            check(output(modular, ender, enderData) == 0, "Stale cache identity generated power");
+        }
+        base.getBlock().setType(item(BASE).getItem().getType(), false);
+        check(output(modular, ender, enderData) == 256, "Restored module failed to resume");
+
+        Location endless = at(world, 10, 72);
+        SlimefunBlockData endlessData = place(endless, "SFUG_ENDLESS_GENERATOR");
+        at(world, 11, 72).getBlock().setType(Material.REDSTONE_BLOCK, false);
+        check(output((EnergyNetProvider) item("SFUG_ENDLESS_GENERATOR"), endless, endlessData) == 0,
+                "Creative generator produced power with default configuration disabled");
+    }
+
+    private void verifyRestart(World world, int attempt) {
+        try {
+            Location storage = at(world, 0, 72);
+            Location dragon = at(world, 2, 72);
+            Location extractor = at(world, 4, 72);
+            SlimefunBlockData storageData = StorageCacheUtils.getBlock(storage);
+            SlimefunBlockData dragonData = StorageCacheUtils.getBlock(dragon);
+            SlimefunBlockData extractorData = StorageCacheUtils.getBlock(extractor);
+            if (!ready(storageData) || !ready(dragonData) || !ready(extractorData)) {
+                check(attempt < 100, "Persisted fixture data did not finish loading");
+                Bukkit.getScheduler().runTaskLater(this, () -> verifyRestart(world, attempt + 1), 2L);
+                return;
+            }
+            check(PHI.equals(storageData.getSfId()) && DRAGON.equals(dragonData.getSfId())
+                    && EXTRACTOR.equals(extractorData.getSfId()), "Restart changed registered block identity");
+            check(charge((EnergyNetComponent) item(PHI), storage, storageData) == RESTART_CHARGE,
+                    "Restart lost or truncated stored long energy");
+            BlockMenu dragonMenu = menu(dragonData);
+            check(quantity(dragonMenu, Material.GLASS_BOTTLE) == 1 && amount(dragonMenu, 19) == 1,
+                    "Restart changed completed generator inventory");
+            verifyBiomass(menu(extractorData));
+            check(charge((EnergyNetComponent) item(EXTRACTOR), extractor, extractorData) == 48L,
+                    "Restart changed refinery charge");
+            pass("restart");
+        } catch (Throwable failure) {
+            fail("restart", failure);
+        }
+    }
+
+    private static boolean ready(SlimefunBlockData data) {
+        if (data == null || data.isPendingRemove()) {
+            return false;
+        }
+        if (!data.isDataLoaded()) {
+            StorageCacheUtils.requestLoad(data);
+            return false;
+        }
+        return true;
+    }
+
+    private static SlimefunItem item(String id) {
+        SlimefunItem found = SlimefunItem.getById(id);
+        check(found != null && !found.isDisabled(), "Registered item missing or disabled: " + id);
+        return found;
+    }
+
+    private static Location at(World world, int x, int y) {
+        return new Location(world, 4096 + x, y, 4096);
+    }
+
+    private static SlimefunBlockData place(Location location, String id) {
+        check(StorageCacheUtils.getBlock(location) == null, "Fixture location already occupied");
+        location.getBlock().setType(item(id).getItem().getType(), false);
+        SlimefunBlockData data = Slimefun.getDatabaseManager().getBlockDataController().createBlock(location, id);
+        check(data.isDataLoaded(), "New fixture storage not loaded: " + id);
+        return data;
+    }
+
+    private static BlockMenu menu(SlimefunBlockData data) {
+        return Objects.requireNonNull(data.getBlockMenu(), "Native machine menu missing: " + data.getSfId());
+    }
+
+    private static long output(EnergyNetProvider provider, Location location, ASlimefunDataContainer data) {
+        return provider.getGeneratedOutputLong(location, data);
+    }
+
+    private static long charge(EnergyNetComponent component, Location location, ASlimefunDataContainer data) {
+        return component.getChargeLong(location, data);
+    }
+
+    private static void tick(SlimefunItem item, Location location, SlimefunBlockData data) {
+        Objects.requireNonNull(item.getBlockTicker(), "Missing real ticker").tick(location.getBlock(), item, data);
+    }
+
+    private static void blockOutputs(BlockMenu menu) {
+        for (int slot : new int[] {24, 25}) {
+            menu.replaceExistingItem(slot, new ItemStack(Material.COBBLESTONE, 64));
+        }
+    }
+
+    private static void clearOutputs(BlockMenu menu) {
+        menu.replaceExistingItem(24, null);
+        menu.replaceExistingItem(25, null);
+    }
+
+    private static int amount(BlockMenu menu, int slot) {
+        ItemStack stack = menu.getItemInSlot(slot);
+        return stack == null || stack.getType().isAir() ? 0 : stack.getAmount();
+    }
+
+    private static int quantity(BlockMenu menu, Material material) {
+        int count = 0;
+        for (int slot : new int[] {24, 25}) {
+            ItemStack stack = menu.getItemInSlot(slot);
+            if (stack != null && stack.getType() == material) {
+                count += stack.getAmount();
+            }
+        }
+        return count;
+    }
+
+    private static void verifyBiomass(BlockMenu menu) {
+        int count = 0;
+        SlimefunItem canonical = item(BIOMASS);
+        for (int slot : new int[] {24, 25}) {
+            ItemStack stack = menu.getItemInSlot(slot);
+            if (stack == null || stack.getType().isAir()) {
+                continue;
+            }
+            check(SlimefunItem.getByItem(stack) == canonical && stack.isSimilar(canonical.getItem()),
+                    "Refinery output did not retain canonical identity");
+            count += stack.getAmount();
+        }
+        check(count == 1, "Refinery output quantity must remain exactly one");
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) {
+            throw new IllegalStateException(message);
+        }
+    }
+
+    private void pass(String phase) {
+        getLogger().info("SFUG_NATIVE_PROBE " + phase + " PASS");
+    }
+
+    private void fail(String phase, Throwable failure) {
+        getLogger().log(Level.SEVERE, "SFUG_NATIVE_PROBE " + phase + " FAIL", failure);
+    }
+}

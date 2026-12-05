@@ -18,6 +18,11 @@ class PaperSmokeTest(unittest.TestCase):
                              "Disabling UltimateGenerators v0.1", "Disabling Slimefun v4.1.83"))
         validate_log(healthy)
         with self.assertRaises(RuntimeError):
+            validate_log(healthy, "first")
+        validate_log(healthy + "\nSFUG_NATIVE_PROBE first PASS", "first")
+        with self.assertRaises(RuntimeError):
+            validate_log(healthy + "\nSFUG_NATIVE_PROBE first PASS\nSFUG_NATIVE_PROBE first FAIL", "first")
+        with self.assertRaises(RuntimeError):
             validate_log(healthy.replace("38/38 registered", "37/38 registered"))
         with self.assertRaises(RuntimeError):
             validate_log(healthy + "\nError occurred while enabling UltimateGenerators")

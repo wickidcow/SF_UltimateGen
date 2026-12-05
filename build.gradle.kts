@@ -65,3 +65,21 @@ tasks.withType<AbstractArchiveTask>().configureEach {
     isPreserveFileTimestamps = false
     isReproducibleFileOrder = true
 }
+
+// Test-only native probe: not on the addon classpath or in the production jar.
+val compileRuntimeProbe = tasks.register<JavaCompile>("compileRuntimeProbe") {
+    source(fileTree("src/runtimeProbe/java") { include("**/*.java") })
+    classpath = sourceSets.main.get().compileClasspath
+    destinationDirectory.set(layout.buildDirectory.dir("classes/runtimeProbe"))
+    javaCompiler.set(javaToolchains.compilerFor {
+        languageVersion.set(JavaLanguageVersion.of(25))
+    })
+}
+
+tasks.register<Jar>("runtimeProbeJar") {
+    dependsOn(compileRuntimeProbe)
+    from(compileRuntimeProbe.flatMap { it.destinationDirectory })
+    from("src/runtimeProbe/resources")
+    destinationDirectory.set(layout.buildDirectory.dir("runtime-probe"))
+    archiveFileName.set("UltimateGeneratorsRuntimeProbe.jar")
+}
