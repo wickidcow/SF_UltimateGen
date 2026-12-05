@@ -50,9 +50,9 @@ This is a source-derived inventory of candidate identities, NOT an automatic mig
 | `PHI_ELECTRICITY_STORAGE` | `SFUG_PHI_ELECTRICITY_STORAGE` | Concept match only; recipe, material or state not certified |
 | `QUANTUM_SOLAR_GENERATOR` | `SFUG_QUANTUM_SOLAR_GENERATOR` | Concept match only; recipe, material or state not certified |
 | `RAINBOW_ALLOY` | `SFUG_RAINBOW_ALLOY` | Concept match only; recipe, material or state not certified |
-| `RAINBOW_REACTOR` | `SFUG_RAINBOW_REACTOR` | Simplified preview; not equivalent |
+| `RAINBOW_REACTOR` | `SFUG_RAINBOW_REACTOR` | Full fixed enclosure and weather behavior; same-chunk constraint, migration unverified |
 | `REACTION_GENERATOR` | `SFUG_REACTION_GENERATOR` | Concept match only; recipe, material or state not certified |
-| `REINFORCED_RAINBOW_GLASS` | `SFUG_REINFORCED_RAINBOW_GLASS` | Simplified preview; not equivalent |
+| `REINFORCED_RAINBOW_GLASS` | `SFUG_REINFORCED_RAINBOW_GLASS` | Native WitherProof block; historical presentation/identity unresolved |
 | `RUNE_COMPLEX_ENDER` | `SFUG_RUNE_COMPLEX_ENDER` | Concept match only; recipe, material or state not certified |
 | `SOLID_STORAGE_EXPANSION` | `SFUG_SOLID_STORAGE_EXPANSION` | Crafting component for enlarged generators; not migration certified |
 | `THERMAL_NEUTRON_REACTOR` | `SFUG_THERMAL_NEUTRON_REACTOR` | Concept match only; recipe, material or state not certified |
@@ -62,7 +62,7 @@ This is a source-derived inventory of candidate identities, NOT an automatic mig
 
 The rewrite actually registered its six craftable capacitor tiers with capacities 640, 2,560, 5,120, 40,960, 327,680 and 2,621,440 J. Kapa and Phi were hidden/noncraftable at 20,971,520 and 167,772,160 J. Current SFUG tiers are intentionally different experimental designs, ranging from 1,048,576 to 4,294,967,296 J; Kappa and Phi are currently craftable. A separate balance decision and native energy tests are required before release. Never infer a safe energy conversion ratio from matching names.
 
-The rewrite's modular setup was commented out. The original includes an enhancer, real crystal binding, expanded storage menus and a much larger rainbow structure. Existing preview columns are not a faithful replacement. Do not silently convert a functioning historical structure to a different design.
+The rewrite's modular setup was commented out. The original includes an enhancer, real crystal binding, expanded storage menus and a much larger rainbow structure. The current Rainbow design restores the full bounded enclosure with a same-chunk constraint; previous compact preview columns are unsupported. The Ender design still differs from the original. Do not silently convert a functioning historical structure to a different design.
 
 ## Required migration evidence
 

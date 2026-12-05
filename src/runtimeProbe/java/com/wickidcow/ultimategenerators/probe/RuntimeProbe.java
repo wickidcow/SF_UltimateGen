@@ -23,6 +23,11 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.entity.EnderCrystal;
+import org.bukkit.ExplosionResult;
+import org.bukkit.block.Block;
+import org.bukkit.event.entity.EntityExplodeEvent;
+import java.util.ArrayList;
+import java.util.List;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /** Disposable Paper-only probe. Never packaged inside the addon. */
@@ -198,6 +203,7 @@ public final class RuntimeProbe extends JavaPlugin {
         check("BOUND".equals(bindCrystal(modular, ender, enderData, replacement)),
                 "Malformed link prevented explicit replacement");
         check(activeCrystal(modular, ender, enderData), "Replacement binding is not active");
+        verifyRainbow(world, replacement);
 
         Location star = at(world, 8, 72);
         SlimefunBlockData starData = place(star, "SFUG_NETHER_STAR_GENERATOR");
@@ -283,6 +289,61 @@ public final class RuntimeProbe extends JavaPlugin {
         }
     }
 
+    private static void verifyRainbow(World world, EnderCrystal explosionSource) {
+        String rainbowId = "SFUG_RAINBOW_REACTOR";
+        String glassId = "SFUG_REINFORCED_RAINBOW_GLASS";
+        Location core = new Location(world, 4104, 88, 4104);
+        SlimefunBlockData data = place(core, rainbowId);
+        BlockMenu menu = menu(data);
+        EnergyNetProvider provider = (EnergyNetProvider) item(rainbowId);
+        menu.replaceExistingItem(19, item("SFUG_RAINBOW_ALLOY").getItem().clone());
+        check(output(provider, core, data) == 0 && amount(menu, 19) == 1,
+                "Incomplete Rainbow structure consumed fuel");
+        int glassCount = 0;
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dy = -2; dy <= 2; dy++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    if (dx == 0 && dz == 0 && dy >= 0) continue;
+                    place(core.clone().add(dx, dy, dz), glassId);
+                    glassCount++;
+                }
+            }
+        }
+        check(glassCount == 122, "Rainbow fixture must use 122 modules");
+        world.setStorm(false);
+        world.setThundering(false);
+        check(output(provider, core, data) == 0 && amount(menu, 19) == 0,
+                "Complete Rainbow structure did not start native fuel");
+        check(output(provider, core, data) == 768, "Rainbow clear-weather output mismatch");
+        Location missing = core.clone().add(-1, 0, 0);
+        missing.getBlock().setType(Material.STONE, false);
+        check(output(provider, core, data) == 0, "Rainbow accepted a stale physical glass block");
+        missing.getBlock().setType(item(glassId).getItem().getType(), false);
+        world.setStorm(true);
+        world.setThundering(true);
+        check(world.isThundering(), "Could not establish thunder fixture");
+        check(output(provider, core, data) == 1152, "Rainbow thunder boost mismatch");
+        provider.setCharge(core, 32768L - 768L, data);
+        check(output(provider, core, data) == 768, "Rainbow thunder boost exceeded buffer room");
+        provider.setCharge(core, 0L, data);
+        world.setThundering(false);
+        world.setStorm(false);
+
+        check(item(glassId) instanceof io.github.thebusybiscuit.slimefun4.core.attributes.WitherProof,
+                "Glass did not inherit native WitherProof behavior");
+        check(item(glassId).getRecipeOutput().getAmount() == 8, "Glass recipe output mismatch");
+        Block registered = missing.getBlock();
+        Block vanilla = core.clone().add(3, 0, 0).getBlock();
+        vanilla.setType(Material.LIGHT_BLUE_STAINED_GLASS, false);
+        List<Block> affected = new ArrayList<>(List.of(registered, vanilla));
+        EntityExplodeEvent event = new EntityExplodeEvent(explosionSource, core, affected,
+                1.0F, ExplosionResult.DESTROY);
+        Bukkit.getPluginManager().callEvent(event);
+        check(!event.blockList().contains(registered) && event.blockList().contains(vanilla)
+                && registered.getType() == item(glassId).getItem().getType(),
+                "Native explosion handling did not protect only registered rainbow glass");
+    }
+
     private static String bindCrystal(EnergyNetProvider provider, Location location,
                                       ASlimefunDataContainer data, EnderCrystal crystal) throws Exception {
         var method = provider.getClass().getDeclaredMethod("bindCrystal", Location.class,
@@ -313,7 +374,7 @@ public final class RuntimeProbe extends JavaPlugin {
             SlimefunBlockData baseData = StorageCacheUtils.getBlock(at(world, 6, 71));
             SlimefunBlockData stabilizerData = StorageCacheUtils.getBlock(at(world, 6, 70));
             if (!ready(storageData) || !ready(dragonData) || !ready(extractorData) || !ready(lavaData)
-                    || !ready(enderData) || !ready(baseData) || !ready(stabilizerData)
+                    || !ready(enderData) || baseData == null || stabilizerData == null
                     || !activeCrystal((EnergyNetProvider) item(ENDER), ender, enderData)) {
                 check(attempt < 100, "Persisted fixture data did not finish loading");
                 Bukkit.getScheduler().runTaskLater(this, () -> verifyRestart(world, attempt + 1), 2L);

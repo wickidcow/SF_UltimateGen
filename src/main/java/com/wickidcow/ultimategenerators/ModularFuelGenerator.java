@@ -50,8 +50,10 @@ class ModularFuelGenerator extends FuelGenerator {
                 return null;
             }
             probe.setY(y);
+            // These passive structural modules have no required per-block metadata.
+            // A live cached identity and physical material suffice after chunk reload.
             var module = StorageCacheUtils.getBlock(probe);
-            if (module == null || !module.isDataLoaded() || module.isPendingRemove()) {
+            if (module == null || module.isPendingRemove()) {
                 return null;
             }
             String id = module.getSfId();

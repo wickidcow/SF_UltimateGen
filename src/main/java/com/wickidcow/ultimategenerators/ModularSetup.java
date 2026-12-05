@@ -5,6 +5,7 @@ import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
 import io.github.thebusybiscuit.slimefun4.implementation.SlimefunItems;
+import io.github.thebusybiscuit.slimefun4.implementation.items.blocks.WitherProofBlock;
 import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
@@ -97,22 +98,28 @@ final class ModularSetup {
                     item(Material.RED_DYE), SlimefunItems.MAGIC_LUMP_3, item(Material.BLUE_DYE),
                     SlimefunItems.CORINTHIAN_BRONZE_INGOT, SlimefunItems.COBALT_INGOT, SlimefunItems.REDSTONE_ALLOY
                 });
-        SlimefunItemStack glass = component(addon, groups.modular(), GLASS, Material.LIGHT_BLUE_STAINED_GLASS,
-                "&bReinforced Rainbow Glass", "&7Structural module; not explosion-proof in this preview",
-                new ItemStack[] {
-                    SlimefunItems.HARDENED_GLASS, alloy, SlimefunItems.HARDENED_GLASS,
-                    alloy, item(Material.LIGHT_BLUE_STAINED_GLASS), alloy,
-                    SlimefunItems.HARDENED_GLASS, alloy, SlimefunItems.HARDENED_GLASS
-                });
+        SlimefunItemStack glass = new SlimefunItemStack(GLASS, Material.LIGHT_BLUE_STAINED_GLASS,
+                "&bReinforced Rainbow Glass",
+                "&7Protected by Slimefun's native wither and explosion handling",
+                "&7Structural module for the Rainbow Reactor");
+        ItemStack glassOutput = glass.clone();
+        glassOutput.setAmount(8);
+        new WitherProofBlock(groups.modular(), glass, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[] {
+                SlimefunItems.HARDENED_GLASS, alloy, SlimefunItems.HARDENED_GLASS,
+                alloy, item(Material.LIGHT_BLUE_STAINED_GLASS), alloy,
+                SlimefunItems.HARDENED_GLASS, alloy, SlimefunItems.HARDENED_GLASS
+        }, glassOutput).register(addon);
         SlimefunItemStack rainbow = generator(RAINBOW, Material.MAGENTA_STAINED_GLASS,
                 "&dRainbow Reactor", RAINBOW_SPEC, "Rainbow Alloy",
-                "&7Structure: four Reinforced Rainbow Glass blocks directly below",
-                "&7Returns Magnesium Dust; no coolant needed in this preview");
-        new ModularFuelGenerator(groups.modular(), rainbow, new ItemStack[] {
+                "&7Structure: 5x5x5 cube, core and two top shaft cells excluded",
+                "&7Requires 122 registered glass blocks within one chunk",
+                "&7Thunder: up to 2304 J/s; redstone pauses operation",
+                "&7Returns Magnesium Dust; no coolant required");
+        new RainbowFuelGenerator(groups.modular(), rainbow, new ItemStack[] {
                 alloy, glass, alloy,
                 SlimefunItems.SOLAR_GENERATOR_4, SlimefunItems.ANDROID_MEMORY_CORE, SlimefunItems.SOLAR_GENERATOR_4,
                 alloy, SlimefunItems.REINFORCED_PLATE, alloy
-        }, RAINBOW_SPEC, alloy, SlimefunItems.MAGNESIUM_DUST, ModuleLayout.RAINBOW).register(addon);
+        }, RAINBOW_SPEC, alloy, SlimefunItems.MAGNESIUM_DUST).register(addon);
     }
 
     private static SlimefunItemStack component(UltimateGenerators addon, ItemGroup group, String id,
@@ -125,12 +132,13 @@ final class ModularSetup {
 
     private static SlimefunItemStack generator(String id, Material material, String title,
                                                GeneratorSpec spec, String fuel, String structure,
-                                               String note) {
-        return new SlimefunItemStack(id, material, title,
+                                               String... notes) {
+        java.util.List<String> lore = new java.util.ArrayList<>(java.util.List.of(
                 "&7Energy buffer: &e" + spec.capacity() + " J",
                 "&7Nominal generation: &e" + spec.nominalEnergyPerSecond() + " J/s",
-                "&7Fuel: " + fuel + " (" + spec.fuelSeconds() + " seconds nominal)",
-                structure, note);
+                "&7Fuel: " + fuel + " (" + spec.fuelSeconds() + " seconds nominal)", structure));
+        lore.addAll(java.util.List.of(notes));
+        return new SlimefunItemStack(id, material, title, lore.toArray(String[]::new));
     }
 
     private static ItemStack item(Material material) {
