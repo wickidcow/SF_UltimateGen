@@ -343,7 +343,10 @@ final class FoliaRegionProbe {
                             new Location(anchor.getWorld(), (otherCx << 4) + 8, 295, (otherCx << 4) + 8));
                     plugin.getLogger().info("SFUG_FOLIA_SOLAR_STORAGE first " + label + " PASS");
                     plugin.getLogger().info("SFUG_FOLIA_NETWORK first " + label + " PASS");
-                    pass("first", label);
+                    ExpandedCargoProbe.start(plugin, fixtureOrigin(anchor), () -> {
+                        plugin.getLogger().info("SFUG_FOLIA_EXPANDED_CARGO first " + label + " PASS");
+                        pass("first", label);
+                    }, error -> fail("first", error));
                     return;
                 }
                 check(attempt < 120, "Owned Cargo did not deliver biomass");
@@ -385,7 +388,7 @@ final class FoliaRegionProbe {
             SlimefunBlockData rainbowData = StorageCacheUtils.getBlock(rainbowAt(anchor));
             SlimefunBlockData thermal = StorageCacheUtils.getBlock(thermalAt(anchor));
             SlimefunBlockData thermalPort = StorageCacheUtils.getBlock(thermalAt(anchor).add(0, 3, 0));
-            if (!IdleFuelProbe.ready(origin) || !RefineryRestartProbe.ready(origin) || !ModularCycleProbe.ready(anchor, rainbowAt(anchor)) || !ExpandedFuelProbe.ready(origin) || !SolarStorageProbe.ready(origin) || !FuelChainProbe.ready(origin) || !ready(networkStorage) || !ready(networkGlass) || !ready(networkConsumer)
+            if (!ExpandedCargoProbe.ready(origin) || !IdleFuelProbe.ready(origin) || !RefineryRestartProbe.ready(origin) || !ModularCycleProbe.ready(anchor, rainbowAt(anchor)) || !ExpandedFuelProbe.ready(origin) || !SolarStorageProbe.ready(origin) || !FuelChainProbe.ready(origin) || !ready(networkStorage) || !ready(networkGlass) || !ready(networkConsumer)
                     || !ready(networkGenerator) || !ready(cargoSource) || !ready(cargoDestination)
                     || !ready(rainbowData) || !ready(thermal) || !ready(thermalPort) || !ready(phiData) || !ready(lavaData) || !ready(extractorData) || !ready(enderData)
                     || StorageCacheUtils.getBlock(at(anchor, 0, -1)) == null
@@ -417,6 +420,8 @@ final class FoliaRegionProbe {
             plugin.getLogger().info("SFUG_FOLIA_IDLE_FUEL restart " + label + " PASS");
             plugin.getLogger().info("SFUG_FOLIA_REFINERY_RESTART restart " + label + " PASS");
             ExpandedFuelProbe.verifyPersisted(origin);
+            ExpandedCargoProbe.verifyPersisted(origin);
+            plugin.getLogger().info("SFUG_FOLIA_EXPANDED_CARGO restart " + label + " PASS");
             plugin.getLogger().info("SFUG_FOLIA_EXPANDED_FUEL restart " + label + " PASS");
             SolarStorageProbe.verify(origin, false,
                     new Location(anchor.getWorld(), (otherCx << 4) + 8, 295, (otherCx << 4) + 8));

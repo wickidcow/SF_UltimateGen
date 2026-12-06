@@ -439,7 +439,7 @@ public final class RuntimeProbe extends JavaPlugin {
             SlimefunBlockData cargoDestination = StorageCacheUtils.getBlock(netAt(world, 10, 100, 8));
             SlimefunBlockData thermalData = StorageCacheUtils.getBlock(netAt(world, 8, 120, 8));
             SlimefunBlockData thermalPort = StorageCacheUtils.getBlock(netAt(world, 8, 123, 8));
-            if (!IdleFuelProbe.ready(networkOrigin(world)) || !RefineryRestartProbe.ready(networkOrigin(world))
+            if (!ExpandedCargoProbe.ready(networkOrigin(world)) || !IdleFuelProbe.ready(networkOrigin(world)) || !RefineryRestartProbe.ready(networkOrigin(world))
                     || !ModularCycleProbe.ready(ender, new Location(world, 4104, 88, 4104))
                     || !ExpandedFuelProbe.ready(networkOrigin(world)) || !SolarStorageProbe.ready(networkOrigin(world)) || !FuelChainProbe.ready(networkOrigin(world)) || !ready(networkStorage) || !ready(networkGlass) || !ready(networkConsumer)
                     || !ready(networkGenerator) || !ready(cargoSource) || !ready(cargoDestination)
@@ -494,6 +494,8 @@ public final class RuntimeProbe extends JavaPlugin {
             getLogger().info("SFUG_IDLE_FUEL restart PASS");
             getLogger().info("SFUG_REFINERY_RESTART restart PASS");
             ExpandedFuelProbe.verifyPersisted(networkOrigin(world));
+            ExpandedCargoProbe.verifyPersisted(networkOrigin(world));
+            getLogger().info("SFUG_EXPANDED_CARGO restart PASS");
             getLogger().info("SFUG_EXPANDED_FUEL restart PASS");
             ModularCycleProbe.verifyPersisted(ender, new Location(world, 4104, 88, 4104));
             getLogger().info("SFUG_MODULAR_CYCLE restart PASS");
@@ -789,12 +791,16 @@ public final class RuntimeProbe extends JavaPlugin {
     }
 
     private static void cargoNode(Location location, String id, BlockFace facing) {
+        cargoNode(location, id, facing, 5);
+    }
+
+    static void cargoNode(Location location, String id, BlockFace facing, int frequency) {
         SlimefunBlockData data = place(location, id);
         location.getBlock().setType(Material.PLAYER_WALL_HEAD, false);
         Directional blockData = (Directional) location.getBlock().getBlockData();
         blockData.setFacing(facing);
         location.getBlock().setBlockData(blockData, false);
-        data.setData("frequency", "5");
+        data.setData("frequency", Integer.toString(frequency));
         data.setData("filter-type", "blacklist");
         data.setData("filter-lore", "true");
         data.setData("round-robin", "false");
@@ -824,7 +830,10 @@ public final class RuntimeProbe extends JavaPlugin {
                     check(sourceCount == 0, "Cargo left a duplicate in the source");
                     verifyDoctor();
                     getLogger().info("SFUG_NETWORK_PROBE PASS: native long-energy distribution and cargo identity");
-                    pass("first");
+                    ExpandedCargoProbe.start(this, fixture.manager().clone().add(-6, -100, -8), () -> {
+                        getLogger().info("SFUG_EXPANDED_CARGO first PASS");
+                        pass("first");
+                    }, failure -> fail("first", failure));
                     return;
                 }
                 check(attempt < 120, "Native CargoNet did not deliver the canonical biomass");

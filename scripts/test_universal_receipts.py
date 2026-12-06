@@ -45,10 +45,10 @@ class UniversalReceiptTest(unittest.TestCase):
                                        for label in (("west", "east") if folia else ("single",)))
                     elif folia:
                         markers.extend(f"SFUG_FOLIA_{category} {phase} {island} PASS"
-                                       for category in ("REGION", "NETWORK", "RAINBOW", "THERMAL_PAUSED", "FUEL_CHAIN", "SOLAR_STORAGE", "EXPANDED_FUEL", "MODULAR_CYCLE", "REFINERY_RESTART", "IDLE_FUEL")
+                                       for category in ("REGION", "NETWORK", "RAINBOW", "THERMAL_PAUSED", "FUEL_CHAIN", "SOLAR_STORAGE", "EXPANDED_FUEL", "MODULAR_CYCLE", "REFINERY_RESTART", "IDLE_FUEL", "EXPANDED_CARGO")
                                        for island in ("west", "east"))
                     else:
-                        markers.extend(("SFUG_NETWORK_PROBE PASS", "SFUG_THERMAL_PROBE PASS", f"SFUG_FUEL_CHAIN {phase} PASS", f"SFUG_SOLAR_STORAGE {phase} PASS", f"SFUG_EXPANDED_FUEL {phase} PASS", f"SFUG_MODULAR_CYCLE {phase} PASS", f"SFUG_REFINERY_RESTART {phase} PASS", f"SFUG_IDLE_FUEL {phase} PASS"))
+                        markers.extend(("SFUG_NETWORK_PROBE PASS", "SFUG_THERMAL_PROBE PASS", f"SFUG_FUEL_CHAIN {phase} PASS", f"SFUG_SOLAR_STORAGE {phase} PASS", f"SFUG_EXPANDED_FUEL {phase} PASS", f"SFUG_MODULAR_CYCLE {phase} PASS", f"SFUG_REFINERY_RESTART {phase} PASS", f"SFUG_IDLE_FUEL {phase} PASS", f"SFUG_EXPANDED_CARGO {phase} PASS"))
                     log.write_text("\n".join(markers))
                     result[f"{phase}_log_sha256"] = digest(log)
                 (directory / "smoke-result.txt").write_text(f"PASS: four {software} boots, catalogue registration")
