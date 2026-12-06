@@ -102,7 +102,7 @@ Item identity must remain independent of presentation. Language fixes must not c
 | Server software | Status |
 | --- | --- |
 | Paper 1.21.11 / 26.3 | ✅ Two native startup/restart cycles passed; deeper gameplay validation in progress |
-| Purpur | 🧪 Planned runtime validation |
+| Purpur 26.3 build 2646 | 🧪 Pinned experimental native gameplay/restart lane added; results pending |
 | Folia | ⚠️ Experimental target; region safety not certified |
 | Leaf | ⚠️ Planned compatibility evaluation |
 | Spigot / CraftBukkit | ❌ Outside the current support targets |
@@ -219,6 +219,10 @@ The Ender column checks two loaded block-cache identities. The Rainbow enclosure
 `SFUG_ENDLESS_GENERATOR` is registered with no survival crafting recipe and is hidden from the guide by default. The default configuration disables new power production. A server administrator must explicitly set `creative-endless-generator: true` and restart before distributing it. At redstone signal 0 it produces no power; each signal level contributes 256 J/Slimefun tick, up to 3,840 J/tick (nominal 7,680 J/s). The buffer is 3,840 J. Disabling production does not erase an existing stored charge.
 
 World access requires the owning scheduler context and an already loaded chunk. The generator has no repeating task and uses an inert obsidian shell. Modular generation now also verifies the actual physical module material alongside the cached identity, with same-chunk bounds and ownership checks.
+
+## Paper-family runtime validation
+
+The 48-item Paper 1.21.11 and Paper 26.3 native network and Doctor suite passed [run 47584741886](https://github.com/wickidcow/SF_UltimateGen/actions/runs/47584741886). The experimental Purpur lane uses the same pinned 26.3 Paper API and the same gameplay suite on Purpur 26.3 build 2646, matching the reviewed Legacy full-stack build pin. CI requires the official build metadata and checksum (SHA-256 if provided, otherwise the official MD5), records its own SHA-256 and checks the actual runtime platform on both boots. This lane is not a compatibility claim until the exact-revision run passes. No Folia support flag is enabled by this change.
 
 ## Native network validation
 

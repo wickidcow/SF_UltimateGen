@@ -28,10 +28,17 @@ jobs:
             api: 1.21.11-R0.1-SNAPSHOT
             minecraft: '1.21.11'
             server_build: ''
+            software: paper
           - lane: paper-26.3
             api: 26.3.build.273-stable
             minecraft: '26.3'
             server_build: '273'
+            software: paper
+          - lane: purpur-26.3
+            api: 26.3.build.273-stable
+            minecraft: '26.3'
+            server_build: '2646'
+            software: purpur
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
@@ -94,12 +101,13 @@ jobs:
       - name: Boot exact addon and published core twice
         env:
           MINECRAFT_VERSION: ${{ matrix.minecraft }}
-          PAPER_BUILD: ${{ matrix.server_build }}
+          SERVER_BUILD: ${{ matrix.server_build }}
+          SERVER_SOFTWARE: ${{ matrix.software }}
         run: |
           set -euo pipefail
           args=()
-          if [[ -n "$PAPER_BUILD" ]]; then args+=(--paper-build "$PAPER_BUILD"); fi
-          python3 scripts/paper_smoke.py --minecraft "$MINECRAFT_VERSION" "${args[@]}" \
+          if [[ -n "$SERVER_BUILD" ]]; then args+=(--server-build "$SERVER_BUILD"); fi
+          python3 scripts/paper_smoke.py --software "$SERVER_SOFTWARE" --minecraft "$MINECRAFT_VERSION" "${args[@]}" \
             --core .deps/Slimefun-Legacy.jar --addon dist/UltimateGenerators-0.1.0-SNAPSHOT-${{ matrix.lane }}.jar \
             --probe build/runtime-probe/UltimateGeneratorsRuntimeProbe.jar \
             --work build/native-smoke

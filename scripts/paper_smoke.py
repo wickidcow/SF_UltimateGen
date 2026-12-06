@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Boot only a disposable, localhost-bound Paper server twice and retain evidence."""
+"""Boot a disposable, localhost-bound Paper-family server twice and retain evidence."""
 import argparse
 import hashlib
 import json
@@ -53,15 +53,57 @@ def download_paper(directory, version, pin):
     actual = digest(target)
     if actual != expected or not zipfile.is_zipfile(target):
         raise RuntimeError("Paper download checksum or JAR validation failed")
-    return {"minecraft": version, "paper_build": build["id"], "paper_sha256": actual,
-            "paper_url": artifact["url"]}
+    return {"software": "paper", "minecraft": version, "server_build": build["id"],
+            "upstream_checksum_algorithm": "sha256", "upstream_checksum": expected,
+            "server_sha256": actual, "server_url": artifact["url"], "channel": "stable"}
+
+
+def purpur_checksum(metadata, version, pin):
+    # Purpur's official version/build endpoint publishes a build-specific MD5.
+    # Prefer a published SHA-256 if available; record both the upstream checksum
+    # and our own SHA-256 receipt. Never silently accept an unpinned latest build.
+    if not isinstance(metadata, dict) or str(metadata.get("build")) != str(pin):
+        raise RuntimeError("Purpur metadata does not identify the pinned build")
+    if str(metadata.get("version")) != version:
+        raise RuntimeError("Purpur metadata does not identify the requested version")
+    if str(metadata.get("result", "")).upper() != "SUCCESS":
+        raise RuntimeError("Purpur pinned build is not reported successful")
+    sha256 = metadata.get("sha256")
+    if sha256 is not None:
+        if not isinstance(sha256, str) or re.fullmatch(r"[0-9a-fA-F]{64}", sha256) is None:
+            raise RuntimeError("Invalid official Purpur SHA-256")
+        return "sha256", sha256.lower()
+    md5 = metadata.get("md5")
+    if not isinstance(md5, str) or re.fullmatch(r"[0-9a-fA-F]{32}", md5) is None:
+        raise RuntimeError("Missing or malformed official Purpur checksum")
+    return "md5", md5.lower()
+
+
+def download_purpur(directory, version, pin):
+    if version != "26.3" or pin is None or pin <= 0:
+        raise RuntimeError("Purpur runtime requires an explicit reviewed 26.3 build pin")
+    base = f"https://api.purpurmc.org/v2/purpur/{version}/{pin}"
+    with fetch(base) as response:
+        metadata = json.load(response)
+    algorithm, expected = purpur_checksum(metadata, version, pin)
+    target = directory / "paper.jar"
+    with fetch(base + "/download") as source, target.open("wb") as output:
+        shutil.copyfileobj(source, output)
+    with target.open("rb") as stream:
+        actual = hashlib.file_digest(stream, algorithm).hexdigest()
+    if actual != expected or not zipfile.is_zipfile(target):
+        raise RuntimeError("Purpur official checksum or JAR validation failed")
+    return {"software": "purpur", "minecraft": version, "server_build": pin,
+            "upstream_checksum_algorithm": algorithm, "upstream_checksum": expected,
+            "server_sha256": digest(target), "server_url": base + "/download",
+            "channel": "pinned-experimental"}
 
 
 def read_log(path):
     return path.read_text(encoding="utf-8", errors="replace")
 
 
-def validate_log(log, phase=None):
+def validate_log(log, phase=None, software=None):
     for expected in ("Done (", "Enabling Slimefun v4.1.83", "Enabling UltimateGenerators v",
                      EXPECTED_REGISTRATION, "Creative Endless Generator production: disabled",
                      "Disabling UltimateGenerators v", "Disabling Slimefun v"):
@@ -71,6 +113,8 @@ def validate_log(log, phase=None):
         raise RuntimeError("Missing native gameplay result: " + phase)
     if phase == "first" and "SFUG_NETWORK_PROBE PASS" not in log:
         raise RuntimeError("Missing native network conservation result")
+    if phase is not None and software is not None and f"SFUG_PLATFORM_PROBE {software} PASS" not in log:
+        raise RuntimeError("Missing expected runtime platform result: " + software)
     forbidden = (
         r"Error occurred while enabling (?:Slimefun|UltimateGenerators)",
         r"Could not load .*?(?:Slimefun|UltimateGenerators)",
@@ -84,11 +128,11 @@ def validate_log(log, phase=None):
             raise RuntimeError("Runtime failure marker: " + pattern)
 
 
-def boot(directory, label):
+def boot(directory, label, software):
     log = directory / f"{label}.console.log"
     with log.open("wb") as stream:
         process = subprocess.Popen(
-            ["java", "-Dsfug.runtime.probe=true", "-Xms512M", "-Xmx2G", "-jar", "paper.jar", "--nogui"],
+            ["java", "-Dsfug.runtime.probe=true", f"-Dsfug.runtime.platform={software}", "-Xms512M", "-Xmx2G", "-jar", "paper.jar", "--nogui"],
             cwd=directory, stdin=subprocess.PIPE, stdout=stream, stderr=subprocess.STDOUT,
         )
         try:
@@ -127,13 +171,14 @@ def boot(directory, label):
                     process.kill()
                     process.wait()
             process.stdin.close()
-    validate_log(read_log(log), label)
+    validate_log(read_log(log), label, software)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--minecraft", required=True, choices=("1.21.11", "26.3"))
-    parser.add_argument("--paper-build", type=int)
+    parser.add_argument("--software", choices=("paper", "purpur"), default="paper")
+    parser.add_argument("--server-build", "--paper-build", dest="server_build", type=int)
     parser.add_argument("--core", type=pathlib.Path, required=True)
     parser.add_argument("--addon", type=pathlib.Path, required=True)
     parser.add_argument("--probe", type=pathlib.Path, required=True)
@@ -159,14 +204,15 @@ def main():
         "level-name=smoke-world\nlevel-type=minecraft:flat\ngenerate-structures=false\n"
         "max-players=1\nspawn-protection=0\nview-distance=2\nsimulation-distance=2\n"
         "pause-when-empty-seconds=-1\nenable-query=false\nenable-rcon=false\n", encoding="utf-8")
-    receipt = download_paper(directory, args.minecraft, args.paper_build)
+    receipt = (download_paper(directory, args.minecraft, args.server_build) if args.software == "paper"
+               else download_purpur(directory, args.minecraft, args.server_build))
     receipt.update(core_sha256=digest(args.core), addon_sha256=digest(args.addon),
                    probe_sha256=digest(args.probe))
     (directory / "runtime-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
-    boot(directory, "first")
-    boot(directory, "restart")
+    boot(directory, "first", args.software)
+    boot(directory, "restart", args.software)
     (directory / "smoke-result.txt").write_text(
-        "PASS: two Paper boots, catalogue registration, native gameplay probes, and clean exit.\n"
+        f"PASS: two {args.software} boots, catalogue registration, native gameplay probes, and clean exit.\n"
         "Scope: registered provider/ticker operations, actual native energy/cargo network routing and clean-restart conservation.\n"
         "Not tested: player placement/crafting, third-party cargo/protection, in-flight persistence, historical migration.\n", encoding="utf-8")
     print((directory / "smoke-result.txt").read_text(), end="")

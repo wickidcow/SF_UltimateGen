@@ -35,7 +35,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.bukkit.plugin.java.JavaPlugin;
 
-/** Disposable Paper-only probe. Never packaged inside the addon. */
+/** Disposable non-regionized Paper-family probe. Never packaged inside the addon. */
 public final class RuntimeProbe extends JavaPlugin {
     private static final String EXPANDED_LAVA = "SFUG_ENLARGED_LAVA_GENERATOR";
     private static final int[] EXPANDED_INPUTS = {19, 20, 45, 46, 47, 48};
@@ -66,7 +66,13 @@ public final class RuntimeProbe extends JavaPlugin {
         try {
             World world = Objects.requireNonNull(Bukkit.getWorld("smoke-world"), "Disposable world missing");
             check(Bukkit.getOnlinePlayers().isEmpty(), "Probe requires an empty disposable server");
-            check(!Slimefun.getSchedulerService().isFolia(), "This probe is Paper-only");
+            check(!Slimefun.getSchedulerService().isFolia(), "This probe requires non-regionized Paper-family execution");
+            String expectedPlatform = System.getProperty("sfug.runtime.platform", "");
+            String platform = (Bukkit.getName() + " " + Bukkit.getVersion()).toLowerCase(java.util.Locale.ROOT);
+            check(("paper".equals(expectedPlatform) && platform.contains("paper") && !platform.contains("purpur"))
+                    || ("purpur".equals(expectedPlatform) && platform.contains("purpur")),
+                    "Unexpected native server platform: " + platform);
+            getLogger().info("SFUG_PLATFORM_PROBE " + expectedPlatform + " PASS");
             Slimefun.getTickerTask().pauseItemTicker(EXTRACTOR);
             Slimefun.getTickerTask().pauseItemTicker(BIO_REFINERY);
             Slimefun.getTickerTask().pauseItemTicker("ENERGY_REGULATOR");
