@@ -6,7 +6,7 @@ import pathlib
 import re
 import zipfile
 
-from paper_smoke import CORE_SHA256, FOLIA_SHA256, LEAF_PIN, LEAF_SHA256, digest, validate_log
+from paper_smoke import CORE_SHA256, FOLIA_SHA256, LEAF_PIN, LEAF_SHA256, LEAF_URL, digest, validate_log
 
 EXPECTED_LANES = {
     "paper-1.21.11": ("paper", "1.21.11", None),
@@ -74,7 +74,10 @@ def verify_receipts(source, addon, expected_sha, root):
         else:
             require(not bootstrap_log.exists(), lane + ": unrecorded loader bootstrap log")
         if software == "leaf":
-            require(receipt["server_sha256"] == LEAF_SHA256, lane + ": pinned Leaf digest mismatch")
+            require(receipt["server_sha256"] == LEAF_SHA256
+                    and receipt.get("server_url") == LEAF_URL
+                    and receipt.get("pin_evidence") == "47594154524/15964286003",
+                    lane + ": pinned Leaf download identity mismatch")
         for phase in ("first", "restart"):
             log = directory / f"{phase}.console.log"
             require(receipt.get(f"{phase}_log_sha256") == digest(log), lane + ": altered console evidence")

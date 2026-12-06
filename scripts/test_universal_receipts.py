@@ -4,7 +4,7 @@ import tempfile
 import unittest
 import zipfile
 
-from paper_smoke import CORE_SHA256, FOLIA_SHA256, LEAF_SHA256, EXPECTED_REGISTRATION, digest
+from paper_smoke import CORE_SHA256, FOLIA_SHA256, LEAF_SHA256, LEAF_URL, EXPECTED_REGISTRATION, digest
 from verify_universal_receipts import EXPECTED_LANES, verify_receipts
 
 
@@ -30,6 +30,8 @@ class UniversalReceiptTest(unittest.TestCase):
                     "software": software, "minecraft": minecraft, "server_build": pin or 42,
                     "installed_addon_sha256": "d" * 64 if folia else sha,
                     "test_only_folia_descriptor": folia, "completed": True,
+                    "server_url": LEAF_URL if software == "leaf" else "https://example.invalid/test",
+                    "pin_evidence": "47594154524/15964286003" if software == "leaf" else None,
                 }
                 for phase in ("first", "restart"):
                     log = directory / f"{phase}.console.log"
@@ -40,10 +42,10 @@ class UniversalReceiptTest(unittest.TestCase):
                                f"SFUG_NATIVE_PROBE {phase} PASS", f"SFUG_PLATFORM_PROBE {software} PASS"]
                     if folia:
                         markers.extend(f"SFUG_FOLIA_{category} {phase} {island} PASS"
-                                       for category in ("REGION", "NETWORK", "RAINBOW", "THERMAL_PAUSED", "FUEL_CHAIN")
+                                       for category in ("REGION", "NETWORK", "RAINBOW", "THERMAL_PAUSED", "FUEL_CHAIN", "SOLAR_STORAGE")
                                        for island in ("west", "east"))
                     else:
-                        markers.extend(("SFUG_NETWORK_PROBE PASS", "SFUG_THERMAL_PROBE PASS", f"SFUG_FUEL_CHAIN {phase} PASS"))
+                        markers.extend(("SFUG_NETWORK_PROBE PASS", "SFUG_THERMAL_PROBE PASS", f"SFUG_FUEL_CHAIN {phase} PASS", f"SFUG_SOLAR_STORAGE {phase} PASS"))
                     log.write_text("\n".join(markers))
                     result[f"{phase}_log_sha256"] = digest(log)
                 (directory / "smoke-result.txt").write_text(f"PASS: two {software} boots, catalogue registration")

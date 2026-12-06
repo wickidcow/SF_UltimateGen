@@ -6,7 +6,6 @@ import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
 import io.github.thebusybiscuit.slimefun4.implementation.SlimefunItems;
 import io.github.thebusybiscuit.slimefun4.implementation.items.electric.Capacitor;
-import io.github.thebusybiscuit.slimefun4.implementation.items.electric.generators.SolarGenerator;
 import java.util.ArrayList;
 import java.util.List;
 import org.bukkit.Material;
@@ -98,8 +97,7 @@ final class StorageSetup {
                 "&7Requires clear sky access in the Overworld",
                 "&7Other dimensions: disabled by default",
                 "&7No fuel required");
-        new SolarGenerator(groups.generators(), DAY_OUTPUT, NIGHT_OUTPUT, solar,
-                RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[] {
+        new QuantumSolarGenerator(groups.generators(), DAY_OUTPUT, NIGHT_OUTPUT, solar, new ItemStack[] {
                     SlimefunItems.SOLAR_GENERATOR_4, gamma, SlimefunItems.SOLAR_GENERATOR_4,
                     SlimefunItems.ADVANCED_CIRCUIT_BOARD, alphaStorage, SlimefunItems.ADVANCED_CIRCUIT_BOARD,
                     SlimefunItems.SOLAR_GENERATOR_4, gamma, SlimefunItems.SOLAR_GENERATOR_4

@@ -77,3 +77,7 @@ No historical aliases are registered and no automatic migration is enabled by th
 ## Doctor integration
 
 The addon now exposes a read-only `AddonDoctor` service for its current catalogue and detached canonical copies. This is not a historical migration provider. A matching old identifier remains only a design candidate until genuine source and state fixtures establish safe conversion.
+
+### Storage balance decision before publication
+
+All eight current capacities remain deliberate provisional values; the native solar/storage tests pin these values for technical validation, not an economy recommendation. For example, Basic 1,048,576 J is 1,638.4 times the historical 640 J, and Phi 4,294,967,296 J is 25.6 times historical 167,772,160 J, while historical Kapa/Phi were noncraftable. Before the first stable release, decide whether to retain the new progression or rebalance the craftable tiers and restrict the end tiers. Any reduction on already tested worlds needs explicit safe stored-charge treatment rather than silent truncation. No migration or capacity reduction in this revision.

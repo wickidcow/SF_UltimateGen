@@ -9,12 +9,14 @@ import re
 import shutil
 import subprocess
 import time
+import urllib.error
 import urllib.request
 import zipfile
 
 USER_AGENT = "UltimateGenerators-CI/3.0 (https://github.com/wickidcow/SF_UltimateGen)"
 CORE_SHA256 = "1be90c31dd69f42c3508e81b5575d38c57cdc12a9aa03923cf4d6774d1dc5f73"
 LEAF_PIN = 137
+LEAF_URL = "https://dl-data.leafmc.one/leaf/26.2/137/leaf-26.2-137.jar"
 LEAF_SHA256 = "c8ba76e595a9ae79032bb43d9d08a574940e7f9ef01db93fe3055e205e96e1b1"
 FOLIA_PIN = 3
 FOLIA_SHA256 = "0c4cc7dd82c40bd1effa8a9c4cacfad55d41b7dc38377900957c961c2952c022"
@@ -30,9 +32,23 @@ def digest(path):
 def fetch(url):
     if not url.startswith("https://"):
         raise RuntimeError("Refusing a non-HTTPS runtime download")
-    return urllib.request.urlopen(
-        urllib.request.Request(url, headers={"User-Agent": USER_AGENT}), timeout=120
-    )
+    # Retry transient upstream transport failures; do not retry integrity failures
+    # or switch to a different build. HTTPS validation remains enabled.
+    for attempt in range(4):
+        try:
+            return urllib.request.urlopen(
+                urllib.request.Request(url, headers={"User-Agent": USER_AGENT}), timeout=120
+            )
+        except urllib.error.HTTPError as error:
+            if error.code not in (408, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524, 530) or attempt == 3:
+                raise
+            error.close()
+            print(f"Transient HTTP {error.code}; retrying verified download endpoint")
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == 3:
+                raise
+        time.sleep(2 ** (attempt + 1))
+    raise AssertionError("Unreachable fetch retry state")
 
 
 def choose_build(payload, pin=None):
@@ -153,19 +169,19 @@ def choose_leaf_build(payload, version, pin=None):
 def download_leaf(directory, version, pin):
     if version != "26.2" or pin != LEAF_PIN:
         raise RuntimeError("Leaf runtime requires reviewed 26.2 build 137")
-    with fetch(f"https://dl.leafmc.one/v3/projects/leaf/versions/{version}/builds") as response:
-        build, channel, url, expected = choose_leaf_build(json.load(response), version, pin)
-    if expected != LEAF_SHA256:
-        raise RuntimeError("Leaf pinned build metadata SHA-256 changed")
+    # Exact official binary URL, channel and digest retained from verified
+    # runtime receipt 15964286003 (run 47594154524). A transient metadata API
+    # outage cannot change the reviewed artifact or force an unnecessary query.
     target = directory / "paper.jar"
-    with fetch(url) as source, target.open("wb") as output:
+    with fetch(LEAF_URL) as source, target.open("wb") as output:
         shutil.copyfileobj(source, output)
     actual = digest(target)
-    if actual != expected or not zipfile.is_zipfile(target):
-        raise RuntimeError("Leaf SHA-256 or JAR validation failed")
-    return {"software": "leaf", "minecraft": version, "server_build": build,
-            "server_sha256": actual, "server_url": url, "channel": channel,
-            "upstream_checksum_algorithm": "sha256", "upstream_checksum": expected}
+    if actual != LEAF_SHA256 or not zipfile.is_zipfile(target):
+        raise RuntimeError("Leaf pinned SHA-256 or JAR validation failed")
+    return {"software": "leaf", "minecraft": version, "server_build": LEAF_PIN,
+            "server_sha256": actual, "server_url": LEAF_URL, "channel": "ALPHA",
+            "upstream_checksum_algorithm": "sha256", "upstream_checksum": LEAF_SHA256,
+            "pin_evidence": "47594154524/15964286003"}
 
 
 def prepare_folia_fixture(source, target):
@@ -207,8 +223,10 @@ def validate_log(log, phase=None, software=None):
             raise RuntimeError("Missing runtime marker: " + expected)
     if phase is not None and f"SFUG_NATIVE_PROBE {phase} PASS" not in log:
         raise RuntimeError("Missing native gameplay result: " + phase)
-    if phase is not None and software != "folia" and f"SFUG_FUEL_CHAIN {phase} PASS" not in log:
-        raise RuntimeError("Missing native fuel chain result: " + phase)
+    if phase is not None and software != "folia":
+        for category in ("FUEL_CHAIN", "SOLAR_STORAGE"):
+            if f"SFUG_{category} {phase} PASS" not in log:
+                raise RuntimeError(f"Missing native result: {category}/{phase}")
     if phase == "first" and software != "folia":
         for marker in ("SFUG_NETWORK_PROBE PASS", "SFUG_THERMAL_PROBE PASS"):
             if marker not in log:
@@ -217,7 +235,7 @@ def validate_log(log, phase=None, software=None):
         raise RuntimeError("Missing expected runtime platform result: " + software)
     if phase is not None and software == "folia":
         for island in ("west", "east"):
-            for category in ("REGION", "NETWORK", "RAINBOW", "THERMAL_PAUSED", "FUEL_CHAIN"):
+            for category in ("REGION", "NETWORK", "RAINBOW", "THERMAL_PAUSED", "FUEL_CHAIN", "SOLAR_STORAGE"):
                 if f"SFUG_FOLIA_{category} {phase} {island} PASS" not in log:
                     raise RuntimeError(f"Missing independent region result: {category}/{island}")
     forbidden = (

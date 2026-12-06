@@ -1,4 +1,8 @@
 import unittest
+import io
+import urllib.error
+from unittest.mock import patch
+import paper_smoke
 import pathlib
 import tempfile
 import zipfile
@@ -6,6 +10,44 @@ from paper_smoke import choose_build, validate_log, purpur_checksum, prepare_fol
 
 
 class PaperSmokeTest(unittest.TestCase):
+    def test_transient_download_retries_are_bounded(self):
+        def failure(code):
+            return urllib.error.HTTPError("https://example.invalid", code, "test", {}, io.BytesIO())
+        response = io.BytesIO(b"verified response")
+        with patch.object(paper_smoke.urllib.request, "urlopen", side_effect=[failure(530), response]) as request, patch.object(paper_smoke.time, "sleep"):
+            self.assertIs(response, paper_smoke.fetch("https://example.invalid"))
+            self.assertEqual(2, request.call_count)
+        with patch.object(paper_smoke.urllib.request, "urlopen", side_effect=[failure(530) for _ in range(4)]) as request, patch.object(paper_smoke.time, "sleep"):
+            with self.assertRaises(urllib.error.HTTPError):
+                paper_smoke.fetch("https://example.invalid")
+            self.assertEqual(4, request.call_count)
+        with patch.object(paper_smoke.urllib.request, "urlopen", side_effect=failure(404)) as request:
+            with self.assertRaises(urllib.error.HTTPError):
+                paper_smoke.fetch("https://example.invalid")
+            self.assertEqual(1, request.call_count)
+
+    def test_leaf_uses_only_reviewed_binary_and_fails_closed_on_checksum(self):
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream, "w") as jar:
+            jar.writestr("test", b"fixture")
+        payload = stream.getvalue()
+        import hashlib
+        expected = hashlib.sha256(payload).hexdigest()
+        with tempfile.TemporaryDirectory() as work:
+            directory = pathlib.Path(work)
+            with patch.object(paper_smoke, "LEAF_SHA256", expected), patch.object(paper_smoke, "fetch", return_value=io.BytesIO(payload)) as fetch:
+                result = paper_smoke.download_leaf(directory, "26.2", 137)
+                fetch.assert_called_once_with(paper_smoke.LEAF_URL)
+                self.assertEqual(expected, result["server_sha256"])
+                self.assertEqual("ALPHA", result["channel"])
+            with patch.object(paper_smoke, "fetch", return_value=io.BytesIO(payload)):
+                with self.assertRaises(RuntimeError):
+                    paper_smoke.download_leaf(directory, "26.2", 137)
+            with patch.object(paper_smoke, "fetch") as fetch:
+                with self.assertRaises(RuntimeError):
+                    paper_smoke.download_leaf(directory, "26.2", 138)
+                fetch.assert_not_called()
+
     def test_stable_build_selection_and_pin(self):
         rows = [{"id": 1, "channel": "STABLE"}, {"id": 2, "channel": "STABLE"},
                 {"id": 3, "channel": "ALPHA"}]
@@ -96,17 +138,17 @@ class PaperSmokeTest(unittest.TestCase):
         validate_log(healthy)
         with self.assertRaises(RuntimeError):
             validate_log(healthy, "first")
-        validate_log(healthy + "\nSFUG_FUEL_CHAIN first PASS\nSFUG_NETWORK_PROBE PASS\nSFUG_THERMAL_PROBE PASS\nSFUG_NATIVE_PROBE first PASS", "first")
+        validate_log(healthy + "\nSFUG_FUEL_CHAIN first PASS\nSFUG_SOLAR_STORAGE first PASS\nSFUG_NETWORK_PROBE PASS\nSFUG_THERMAL_PROBE PASS\nSFUG_NATIVE_PROBE first PASS", "first")
         with self.assertRaises(RuntimeError):
-            validate_log(healthy + "\nSFUG_FUEL_CHAIN first PASS\nSFUG_NETWORK_PROBE PASS\nSFUG_THERMAL_PROBE PASS\nSFUG_NATIVE_PROBE first PASS", "first", "purpur")
-        validate_log(healthy + "\nSFUG_PLATFORM_PROBE purpur PASS\nSFUG_FUEL_CHAIN first PASS\nSFUG_NETWORK_PROBE PASS\nSFUG_THERMAL_PROBE PASS\nSFUG_NATIVE_PROBE first PASS", "first", "purpur")
+            validate_log(healthy + "\nSFUG_FUEL_CHAIN first PASS\nSFUG_SOLAR_STORAGE first PASS\nSFUG_NETWORK_PROBE PASS\nSFUG_THERMAL_PROBE PASS\nSFUG_NATIVE_PROBE first PASS", "first", "purpur")
+        validate_log(healthy + "\nSFUG_PLATFORM_PROBE purpur PASS\nSFUG_FUEL_CHAIN first PASS\nSFUG_SOLAR_STORAGE first PASS\nSFUG_NETWORK_PROBE PASS\nSFUG_THERMAL_PROBE PASS\nSFUG_NATIVE_PROBE first PASS", "first", "purpur")
         with self.assertRaises(RuntimeError):
-            validate_log(healthy + "\nSFUG_FUEL_CHAIN first PASS\nSFUG_NETWORK_PROBE PASS\nSFUG_THERMAL_PROBE PASS\nSFUG_NATIVE_PROBE first PASS\nSFUG_NATIVE_PROBE first FAIL", "first")
+            validate_log(healthy + "\nSFUG_FUEL_CHAIN first PASS\nSFUG_SOLAR_STORAGE first PASS\nSFUG_NETWORK_PROBE PASS\nSFUG_THERMAL_PROBE PASS\nSFUG_NATIVE_PROBE first PASS\nSFUG_NATIVE_PROBE first FAIL", "first")
         folia = healthy + "\nSFUG_PLATFORM_PROBE folia PASS\nSFUG_NATIVE_PROBE first PASS"
         with self.assertRaises(RuntimeError):
             validate_log(folia, "first", "folia")
         folia_markers = "\n".join(f"SFUG_FOLIA_{category} first {island} PASS"
-                                  for category in ("REGION", "NETWORK", "RAINBOW", "THERMAL_PAUSED", "FUEL_CHAIN")
+                                  for category in ("REGION", "NETWORK", "RAINBOW", "THERMAL_PAUSED", "FUEL_CHAIN", "SOLAR_STORAGE")
                                   for island in ("west", "east"))
         validate_log(folia + "\n" + folia_markers, "first", "folia")
         with self.assertRaises(RuntimeError):

@@ -95,6 +95,7 @@ public final class RuntimeProbe extends JavaPlugin {
                 exercise(world);
                 verifyEnergyNetwork(networkOrigin(world));
                 FuelChainProbe.run(networkOrigin(world));
+                SolarStorageProbe.seed(networkOrigin(world));
                 getLogger().info("SFUG_FUEL_CHAIN first PASS");
                 verifyThermalReactor(world);
             } else {
@@ -415,7 +416,7 @@ public final class RuntimeProbe extends JavaPlugin {
             SlimefunBlockData cargoDestination = StorageCacheUtils.getBlock(netAt(world, 10, 100, 8));
             SlimefunBlockData thermalData = StorageCacheUtils.getBlock(netAt(world, 8, 120, 8));
             SlimefunBlockData thermalPort = StorageCacheUtils.getBlock(netAt(world, 8, 123, 8));
-            if (!FuelChainProbe.ready(networkOrigin(world)) || !ready(networkStorage) || !ready(networkGlass) || !ready(networkConsumer)
+            if (!SolarStorageProbe.ready(networkOrigin(world)) || !FuelChainProbe.ready(networkOrigin(world)) || !ready(networkStorage) || !ready(networkGlass) || !ready(networkConsumer)
                     || !ready(networkGenerator) || !ready(cargoSource) || !ready(cargoDestination)
                     || !ready(thermalData) || !ready(thermalPort)
                     || !ready(storageData) || !ready(dragonData) || !ready(extractorData) || !ready(lavaData)
@@ -463,6 +464,8 @@ public final class RuntimeProbe extends JavaPlugin {
             check(amount(menu(thermalData), 19) + amount(menu(thermalPort), 19) == 1,
                     "Thermal fuel balance changed after restart");
             FuelChainProbe.verifyPersisted(networkOrigin(world));
+            SolarStorageProbe.verify(networkOrigin(world), true, null);
+            getLogger().info("SFUG_SOLAR_STORAGE restart PASS");
             getLogger().info("SFUG_FUEL_CHAIN restart PASS");
             verifyDoctor();
             pass("restart");
@@ -601,6 +604,8 @@ public final class RuntimeProbe extends JavaPlugin {
         // provider fixture. Only the real native hazard flag is observed here.
         check(!reactor.willExplode(location, nativeData), "Cooled completion queued an explosion");
         getLogger().info("SFUG_THERMAL_PROBE PASS: all 2400 native ticks, 48 coolant cells, exact energy and output conservation");
+        SolarStorageProbe.verify(networkOrigin(world), true, null);
+        getLogger().info("SFUG_SOLAR_STORAGE first PASS");
         beginCargo(world);
         } catch (Throwable failure) {
             fail("first", failure);
