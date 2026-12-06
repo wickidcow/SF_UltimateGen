@@ -4,6 +4,11 @@ import io.github.thebusybiscuit.slimefun4.api.items.ItemGroup;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
 import io.github.thebusybiscuit.slimefun4.core.attributes.RecipeDisplayItem;
+import io.github.thebusybiscuit.slimefun4.api.items.virtual.VirtualItemHandler.InventoryContext;
+import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
+import io.github.thebusybiscuit.slimefun4.implementation.operations.CraftingOperation;
+import me.mrCookieSlime.Slimefun.Objects.SlimefunItem.abstractItems.MachineRecipe;
+import me.mrCookieSlime.Slimefun.api.inventory.BlockMenu;
 import me.mrCookieSlime.Slimefun.Objects.SlimefunItem.abstractItems.AContainer;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
@@ -39,6 +44,62 @@ final class FuelRefinery extends AContainer implements RecipeDisplayItem {
     @Override
     public ItemStack getProgressBar() {
         return new ItemStack(Material.BLAZE_POWDER);
+    }
+
+    /**
+     * Keep the ingredient in its native inventory until the result fits and can
+     * be committed. Native operation progress is volatile; after restart the
+     * intact ingredient can be processed again without inventing replacement items.
+     */
+    @Override
+    protected MachineRecipe findNextRecipe(BlockMenu menu) {
+        if (recipes.size() != 1) {
+            return null;
+        }
+        MachineRecipe recipe = recipes.getFirst();
+        ItemStack[] ingredients = recipe.getInput();
+        if (ingredients.length != 1 || findInput(menu, ingredients[0]) < 0
+                || !Slimefun.getItemStackService().fitAll(menu.toInventory(), recipe.getOutput(),
+                        InventoryContext.MACHINE_OUTPUT, getOutputSlots())) {
+            return null;
+        }
+        return recipe;
+    }
+
+    @Override
+    protected boolean canProgressOperation(BlockMenu menu, CraftingOperation operation) {
+        ItemStack[] ingredients = operation.getIngredients();
+        return ingredients.length == 1 && findInput(menu, ingredients[0]) >= 0;
+    }
+
+    @Override
+    protected boolean commitOperationInputs(BlockMenu menu, CraftingOperation operation) {
+        ItemStack[] ingredients = operation.getIngredients();
+        if (ingredients.length != 1) {
+            return false;
+        }
+        int slot = findInput(menu, ingredients[0]);
+        if (slot < 0) {
+            return false;
+        }
+        // AContainer has already verified the output space. Both actions run
+        // in its existing native tick; no queued work or separate inventory.
+        menu.consumeItem(slot, ingredients[0].getAmount());
+        return true;
+    }
+
+    private int findInput(BlockMenu menu, ItemStack expected) {
+        if (expected == null || expected.getType().isAir() || expected.getAmount() < 1) {
+            return -1;
+        }
+        for (int slot : getInputSlots()) {
+            ItemStack current = menu.getItemInSlot(slot);
+            if (current != null && current.getAmount() >= expected.getAmount()
+                    && current.isSimilar(expected)) {
+                return slot;
+            }
+        }
+        return -1;
     }
 
     @Override

@@ -94,6 +94,8 @@ final class FoliaRegionProbe {
                             ExpandedFuelProbe.run(origin);
                             plugin.getLogger().info("SFUG_FOLIA_EXPANDED_FUEL first " + label + " PASS");
                             SolarStorageProbe.seed(origin);
+                            RefineryRestartProbe.seed(origin);
+                            plugin.getLogger().info("SFUG_FOLIA_REFINERY_RESTART first " + label + " PASS");
                             plugin.getLogger().info("SFUG_FOLIA_FUEL_CHAIN first " + label + " PASS");
                             ModularCycleProbe.start(plugin, anchor, rainbowAt(anchor), initialRainbowOutput, () -> {
                                 verifyRainbowInventory(menu(StorageCacheUtils.getBlock(rainbowAt(anchor))));
@@ -377,7 +379,7 @@ final class FoliaRegionProbe {
             SlimefunBlockData rainbowData = StorageCacheUtils.getBlock(rainbowAt(anchor));
             SlimefunBlockData thermal = StorageCacheUtils.getBlock(thermalAt(anchor));
             SlimefunBlockData thermalPort = StorageCacheUtils.getBlock(thermalAt(anchor).add(0, 3, 0));
-            if (!ModularCycleProbe.ready(anchor, rainbowAt(anchor)) || !ExpandedFuelProbe.ready(origin) || !SolarStorageProbe.ready(origin) || !FuelChainProbe.ready(origin) || !ready(networkStorage) || !ready(networkGlass) || !ready(networkConsumer)
+            if (!RefineryRestartProbe.ready(origin) || !ModularCycleProbe.ready(anchor, rainbowAt(anchor)) || !ExpandedFuelProbe.ready(origin) || !SolarStorageProbe.ready(origin) || !FuelChainProbe.ready(origin) || !ready(networkStorage) || !ready(networkGlass) || !ready(networkConsumer)
                     || !ready(networkGenerator) || !ready(cargoSource) || !ready(cargoDestination)
                     || !ready(rainbowData) || !ready(thermal) || !ready(thermalPort) || !ready(phiData) || !ready(lavaData) || !ready(extractorData) || !ready(enderData)
                     || StorageCacheUtils.getBlock(at(anchor, 0, -1)) == null
@@ -404,6 +406,8 @@ final class FoliaRegionProbe {
             ModularCycleProbe.verifyPersisted(anchor, rainbowAt(anchor));
             plugin.getLogger().info("SFUG_FOLIA_MODULAR_CYCLE restart " + label + " PASS");
             FuelChainProbe.verifyPersisted(origin);
+            RefineryRestartProbe.verifyRestart(origin);
+            plugin.getLogger().info("SFUG_FOLIA_REFINERY_RESTART restart " + label + " PASS");
             ExpandedFuelProbe.verifyPersisted(origin);
             plugin.getLogger().info("SFUG_FOLIA_EXPANDED_FUEL restart " + label + " PASS");
             SolarStorageProbe.verify(origin, false,

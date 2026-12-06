@@ -103,6 +103,8 @@ public final class RuntimeProbe extends JavaPlugin {
                 ExpandedFuelProbe.run(networkOrigin(world));
                 getLogger().info("SFUG_EXPANDED_FUEL first PASS");
                 SolarStorageProbe.seed(networkOrigin(world));
+                RefineryRestartProbe.seed(networkOrigin(world));
+                getLogger().info("SFUG_REFINERY_RESTART first PASS");
                 getLogger().info("SFUG_FUEL_CHAIN first PASS");
                 verifyThermalReactor(world);
             } else {
@@ -182,7 +184,7 @@ public final class RuntimeProbe extends JavaPlugin {
                 "Blocked refinery start consumed input or energy");
         clearOutputs(extractorMenu);
         tick(extractorItem, extractor, extractorData);
-        check(amount(extractorMenu, 19) == 0, "Refinery did not consume four kelp blocks");
+        check(amount(extractorMenu, 19) == 4, "Refinery removed input before completion");
         for (int i = 0; i < 20; i++) {
             tick(extractorItem, extractor, extractorData);
         }
@@ -191,9 +193,11 @@ public final class RuntimeProbe extends JavaPlugin {
         for (int i = 0; i < 3; i++) {
             tick(extractorItem, extractor, extractorData);
         }
-        check(charge(machine, extractor, extractorData) == 48L, "Completed refinery charged while blocked");
+        check(charge(machine, extractor, extractorData) == 48L && amount(extractorMenu, 19) == 4,
+                "Completed refinery charged or consumed ingredients while blocked");
         clearOutputs(extractorMenu);
         tick(extractorItem, extractor, extractorData);
+        check(amount(extractorMenu, 19) == 0, "Refinery did not consume exactly four kelp blocks on commit");
         verifyBiomass(extractorMenu);
         tick(extractorItem, extractor, extractorData);
         verifyBiomass(extractorMenu);
@@ -429,7 +433,8 @@ public final class RuntimeProbe extends JavaPlugin {
             SlimefunBlockData cargoDestination = StorageCacheUtils.getBlock(netAt(world, 10, 100, 8));
             SlimefunBlockData thermalData = StorageCacheUtils.getBlock(netAt(world, 8, 120, 8));
             SlimefunBlockData thermalPort = StorageCacheUtils.getBlock(netAt(world, 8, 123, 8));
-            if (!ModularCycleProbe.ready(ender, new Location(world, 4104, 88, 4104))
+            if (!RefineryRestartProbe.ready(networkOrigin(world))
+                    || !ModularCycleProbe.ready(ender, new Location(world, 4104, 88, 4104))
                     || !ExpandedFuelProbe.ready(networkOrigin(world)) || !SolarStorageProbe.ready(networkOrigin(world)) || !FuelChainProbe.ready(networkOrigin(world)) || !ready(networkStorage) || !ready(networkGlass) || !ready(networkConsumer)
                     || !ready(networkGenerator) || !ready(cargoSource) || !ready(cargoDestination)
                     || !ready(thermalData) || !ready(thermalPort)
@@ -478,6 +483,8 @@ public final class RuntimeProbe extends JavaPlugin {
             check(amount(menu(thermalData), 19) + amount(menu(thermalPort), 19) == 1,
                     "Thermal fuel balance changed after restart");
             FuelChainProbe.verifyPersisted(networkOrigin(world));
+            RefineryRestartProbe.verifyRestart(networkOrigin(world));
+            getLogger().info("SFUG_REFINERY_RESTART restart PASS");
             ExpandedFuelProbe.verifyPersisted(networkOrigin(world));
             getLogger().info("SFUG_EXPANDED_FUEL restart PASS");
             ModularCycleProbe.verifyPersisted(ender, new Location(world, 4104, 88, 4104));

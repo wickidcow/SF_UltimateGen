@@ -104,16 +104,28 @@ final class FuelChainProbe {
         var operation = machine.getMachineProcessor().getOperation(location);
         check(operation != null && operation.getTotalTicks() == ticks && operation.getProgress() == 0,
                 machineId + ": wrong native recipe duration");
-        check(amount(menu, 19) == 0, machineId + ": input not consumed exactly once");
+        check(amount(menu, 19) == input.getAmount(), machineId + ": input was removed before commit");
         machine.setCharge(location, 0L, nativeData);
         tick(machine, location, data);
         check(operation.getProgress() == 0, machineId + ": advanced without energy");
+        // Input removal or a same-material replacement must pause without debit.
+        menu.replaceExistingItem(19, null);
+        machine.setCharge(location, rate, nativeData);
+        tick(machine, location, data);
+        check(operation.getProgress() == 0 && machine.getChargeLong(location, nativeData) == rate,
+                machineId + ": missing input consumed energy");
+        menu.replaceExistingItem(20, new ItemStack(Material.COBBLESTONE));
+        tick(machine, location, data);
+        check(operation.getProgress() == 0 && machine.getChargeLong(location, nativeData) == rate,
+                machineId + ": wrong input consumed energy");
+        menu.replaceExistingItem(20, input.clone());
         long debit = 0;
         for (int i = 0; i < ticks; i++) {
             machine.setCharge(location, rate, nativeData);
             tick(machine, location, data);
             long remainder = machine.getChargeLong(location, nativeData);
-            check(remainder == 0 && operation.getProgress() == i + 1,
+            check(remainder == 0 && operation.getProgress() == i + 1
+                    && amount(menu, 20) == input.getAmount(),
                     machineId + ": wrong progressing tick debit");
             debit += rate - remainder;
         }
@@ -121,12 +133,19 @@ final class FuelChainProbe {
         fillOutputs(menu);
         tick(machine, location, data);
         check(machine.getMachineProcessor().getOperation(location) == operation
-                && amount(menu, 24) == 64 && amount(menu, 25) == 64,
+                && amount(menu, 24) == 64 && amount(menu, 25) == 64
+                && amount(menu, 20) == input.getAmount(),
                 machineId + ": blocked completion lost output");
         clearOutputs(menu);
+        menu.replaceExistingItem(20, null);
         tick(machine, location, data);
-        check(machine.getMachineProcessor().getOperation(location) == null,
-                machineId + ": operation failed to finish");
+        check(machine.getMachineProcessor().getOperation(location) == operation
+                && amount(menu, 24) + amount(menu, 25) == 0,
+                machineId + ": completed recipe created an unpaid output");
+        menu.replaceExistingItem(19, input.clone());
+        tick(machine, location, data);
+        check(machine.getMachineProcessor().getOperation(location) == null && amount(menu, 19) == 0,
+                machineId + ": operation failed to consume exactly one recipe input at completion");
         check(RuntimeProbe.countCanonical(menu, outputId, OUTPUT) == 1,
                 machineId + ": output missing or duplicated");
         ItemStack product = menu.getItemInSlot(24);
