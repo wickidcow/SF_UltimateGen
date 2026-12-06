@@ -95,7 +95,12 @@ final class FoliaRegionProbe {
                             plugin.getLogger().info("SFUG_FOLIA_EXPANDED_FUEL first " + label + " PASS");
                             SolarStorageProbe.seed(origin);
                             plugin.getLogger().info("SFUG_FOLIA_FUEL_CHAIN first " + label + " PASS");
-                            driveCargo(anchor, otherCx, label, RuntimeProbe.prepareCargo(origin), 0, false);
+                            ModularCycleProbe.start(plugin, anchor, rainbowAt(anchor), () -> {
+                                verifyRainbowInventory(menu(StorageCacheUtils.getBlock(rainbowAt(anchor))));
+                                plugin.getLogger().info("SFUG_FOLIA_RAINBOW first " + label + " PASS");
+                                plugin.getLogger().info("SFUG_FOLIA_MODULAR_CYCLE first " + label + " PASS");
+                                driveCargo(anchor, otherCx, label, RuntimeProbe.prepareCargo(origin), 0, false);
+                            }, error -> fail("first", error));
                         } else {
                             verifyRestart(anchor, otherCx, label, 0);
                         }
@@ -292,16 +297,8 @@ final class FoliaRegionProbe {
         check(generator.getGeneratedOutputLong(core, nativeData) == 0 && operation.getProgress() == 1,
                 "Owned Rainbow reactor advanced with full buffer");
         generator.setCharge(core, 0L, nativeData);
-        // Shorten only the disposable operation to its final advancing tick.
-        // This proves native completion and output identity, not full-duration throughput.
-        operation.addProgress(operation.getTotalTicks() - operation.getProgress() - 1);
-        check(generator.getGeneratedOutputLong(core, nativeData) == expectedOutput && operation.isFinished(),
-                "Owned Rainbow final fuel tick failed");
-        check(generator.getGeneratedOutputLong(core, nativeData) == 0
-                && generator.getMachineProcessor().getOperation(core) == null,
-                "Owned Rainbow completion failed");
-        verifyRainbowInventory(menu);
-        plugin.getLogger().info("SFUG_FOLIA_RAINBOW first " + label + " PASS");
+        // Finish every remaining native fuel tick in the shared bounded owner fixture.
+        // Do not edit the native operation's progress.
     }
 
     private static void verifyRainbowInventory(BlockMenu menu) {
@@ -379,7 +376,7 @@ final class FoliaRegionProbe {
             SlimefunBlockData rainbowData = StorageCacheUtils.getBlock(rainbowAt(anchor));
             SlimefunBlockData thermal = StorageCacheUtils.getBlock(thermalAt(anchor));
             SlimefunBlockData thermalPort = StorageCacheUtils.getBlock(thermalAt(anchor).add(0, 3, 0));
-            if (!ExpandedFuelProbe.ready(origin) || !SolarStorageProbe.ready(origin) || !FuelChainProbe.ready(origin) || !ready(networkStorage) || !ready(networkGlass) || !ready(networkConsumer)
+            if (!ModularCycleProbe.ready(anchor, rainbowAt(anchor)) || !ExpandedFuelProbe.ready(origin) || !SolarStorageProbe.ready(origin) || !FuelChainProbe.ready(origin) || !ready(networkStorage) || !ready(networkGlass) || !ready(networkConsumer)
                     || !ready(networkGenerator) || !ready(cargoSource) || !ready(cargoDestination)
                     || !ready(rainbowData) || !ready(thermal) || !ready(thermalPort) || !ready(phiData) || !ready(lavaData) || !ready(extractorData) || !ready(enderData)
                     || StorageCacheUtils.getBlock(at(anchor, 0, -1)) == null
@@ -403,6 +400,8 @@ final class FoliaRegionProbe {
             verifyPausedThermal(thermalAt(anchor), thermal, thermalPort);
             plugin.getLogger().info("SFUG_FOLIA_THERMAL_PAUSED restart " + label + " PASS");
             verifyRainbowInventory(menu(rainbowData));
+            ModularCycleProbe.verifyPersisted(anchor, rainbowAt(anchor));
+            plugin.getLogger().info("SFUG_FOLIA_MODULAR_CYCLE restart " + label + " PASS");
             FuelChainProbe.verifyPersisted(origin);
             ExpandedFuelProbe.verifyPersisted(origin);
             plugin.getLogger().info("SFUG_FOLIA_EXPANDED_FUEL restart " + label + " PASS");

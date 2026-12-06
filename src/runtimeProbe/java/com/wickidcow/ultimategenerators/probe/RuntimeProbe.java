@@ -424,7 +424,8 @@ public final class RuntimeProbe extends JavaPlugin {
             SlimefunBlockData cargoDestination = StorageCacheUtils.getBlock(netAt(world, 10, 100, 8));
             SlimefunBlockData thermalData = StorageCacheUtils.getBlock(netAt(world, 8, 120, 8));
             SlimefunBlockData thermalPort = StorageCacheUtils.getBlock(netAt(world, 8, 123, 8));
-            if (!ExpandedFuelProbe.ready(networkOrigin(world)) || !SolarStorageProbe.ready(networkOrigin(world)) || !FuelChainProbe.ready(networkOrigin(world)) || !ready(networkStorage) || !ready(networkGlass) || !ready(networkConsumer)
+            if (!ModularCycleProbe.ready(ender, new Location(world, 4104, 88, 4104))
+                    || !ExpandedFuelProbe.ready(networkOrigin(world)) || !SolarStorageProbe.ready(networkOrigin(world)) || !FuelChainProbe.ready(networkOrigin(world)) || !ready(networkStorage) || !ready(networkGlass) || !ready(networkConsumer)
                     || !ready(networkGenerator) || !ready(cargoSource) || !ready(cargoDestination)
                     || !ready(thermalData) || !ready(thermalPort)
                     || !ready(storageData) || !ready(dragonData) || !ready(extractorData) || !ready(lavaData)
@@ -474,6 +475,8 @@ public final class RuntimeProbe extends JavaPlugin {
             FuelChainProbe.verifyPersisted(networkOrigin(world));
             ExpandedFuelProbe.verifyPersisted(networkOrigin(world));
             getLogger().info("SFUG_EXPANDED_FUEL restart PASS");
+            ModularCycleProbe.verifyPersisted(ender, new Location(world, 4104, 88, 4104));
+            getLogger().info("SFUG_MODULAR_CYCLE restart PASS");
             SolarStorageProbe.verify(networkOrigin(world), true, null);
             getLogger().info("SFUG_SOLAR_STORAGE restart PASS");
             getLogger().info("SFUG_FUEL_CHAIN restart PASS");
@@ -616,7 +619,10 @@ public final class RuntimeProbe extends JavaPlugin {
         getLogger().info("SFUG_THERMAL_PROBE PASS: all 2400 native ticks, 48 coolant cells, exact energy and output conservation");
         SolarStorageProbe.verify(networkOrigin(world), true, null);
         getLogger().info("SFUG_SOLAR_STORAGE first PASS");
-        beginCargo(world);
+        ModularCycleProbe.start(this, at(world, 6, 72), new Location(world, 4104, 88, 4104), () -> {
+            getLogger().info("SFUG_MODULAR_CYCLE first PASS");
+            beginCargo(world);
+        }, failure -> fail("first", failure));
         } catch (Throwable failure) {
             fail("first", failure);
         }
