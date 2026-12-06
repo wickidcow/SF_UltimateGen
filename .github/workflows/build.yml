@@ -141,7 +141,7 @@ jobs:
             software: folia
           - lane: leaf-26.2
             minecraft: '26.2'
-            server_build: ''
+            server_build: '137'
             software: leaf
     steps:
       - uses: actions/checkout@v6

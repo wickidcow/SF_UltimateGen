@@ -4,6 +4,7 @@ import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
 import io.github.thebusybiscuit.slimefun4.implementation.SlimefunItems;
+import io.github.thebusybiscuit.slimefun4.implementation.items.misc.CoolantCell;
 import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -72,7 +73,7 @@ final class ReactorSetup {
                 "&bThermal Neutron Reactor Coolant Cell",
                 "&7Consumed during reactor operation",
                 "&7Keep the reactor supplied with coolant");
-        SlimefunItem registeredCoolant = new SlimefunItem(groups.components(), coolant,
+        SlimefunItem registeredCoolant = new CoolantCell(groups.components(), coolant,
                 RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[] {
                     null, water, null,
                     null, SlimefunItems.REACTOR_COOLANT_CELL, null,

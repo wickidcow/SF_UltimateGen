@@ -2,7 +2,7 @@ import unittest
 import pathlib
 import tempfile
 import zipfile
-from paper_smoke import choose_build, validate_log, purpur_checksum, prepare_folia_fixture, choose_leaf_build, EXPECTED_REGISTRATION
+from paper_smoke import choose_build, validate_log, purpur_checksum, prepare_folia_fixture, choose_leaf_build, is_leaf_bootstrap, EXPECTED_REGISTRATION
 
 
 class PaperSmokeTest(unittest.TestCase):
@@ -47,6 +47,26 @@ class PaperSmokeTest(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 choose_leaf_build([candidate], "26.2")
 
+    def test_leaf_bootstrap_requires_exact_successful_initial_config_exit(self):
+        with tempfile.TemporaryDirectory() as work:
+            directory = pathlib.Path(work)
+            config = directory / "config" / "leaf-loader.yml"
+            config.parent.mkdir()
+            log = ("[QuantumLeaper]\nCreated " + str(config)
+                   + " with the default settings.\nCheck it first, then start the server again.\n")
+            self.assertFalse(is_leaf_bootstrap(directory, "first", "leaf", True, 0, log))
+            config.write_text("loader: default\n")
+            self.assertTrue(is_leaf_bootstrap(directory, "first", "leaf", True, 0, log))
+            for label, software, permit, code, content in (
+                    ("restart", "leaf", True, 0, log), ("first", "paper", True, 0, log),
+                    ("first", "leaf", False, 0, log), ("first", "leaf", True, 1, log),
+                    ("first", "leaf", True, 0, log + "Exception"),
+                    ("first", "leaf", True, 0, log + "Done ("),
+                    ("first", "leaf", True, 0, log + "Enabling Slimefun"),
+                    ("first", "leaf", True, 0, "Unrelated startup failure")):
+                with self.subTest(label=label, software=software, permit=permit, code=code):
+                    self.assertFalse(is_leaf_bootstrap(directory, label, software, permit, code, content))
+
     def test_folia_fixture_changes_only_descriptor(self):
         with tempfile.TemporaryDirectory() as work:
             source = pathlib.Path(work) / "source.jar"
@@ -76,12 +96,12 @@ class PaperSmokeTest(unittest.TestCase):
         validate_log(healthy)
         with self.assertRaises(RuntimeError):
             validate_log(healthy, "first")
-        validate_log(healthy + "\nSFUG_NETWORK_PROBE PASS\nSFUG_NATIVE_PROBE first PASS", "first")
+        validate_log(healthy + "\nSFUG_NETWORK_PROBE PASS\nSFUG_THERMAL_PROBE PASS\nSFUG_NATIVE_PROBE first PASS", "first")
         with self.assertRaises(RuntimeError):
-            validate_log(healthy + "\nSFUG_NETWORK_PROBE PASS\nSFUG_NATIVE_PROBE first PASS", "first", "purpur")
-        validate_log(healthy + "\nSFUG_PLATFORM_PROBE purpur PASS\nSFUG_NETWORK_PROBE PASS\nSFUG_NATIVE_PROBE first PASS", "first", "purpur")
+            validate_log(healthy + "\nSFUG_NETWORK_PROBE PASS\nSFUG_THERMAL_PROBE PASS\nSFUG_NATIVE_PROBE first PASS", "first", "purpur")
+        validate_log(healthy + "\nSFUG_PLATFORM_PROBE purpur PASS\nSFUG_NETWORK_PROBE PASS\nSFUG_THERMAL_PROBE PASS\nSFUG_NATIVE_PROBE first PASS", "first", "purpur")
         with self.assertRaises(RuntimeError):
-            validate_log(healthy + "\nSFUG_NETWORK_PROBE PASS\nSFUG_NATIVE_PROBE first PASS\nSFUG_NATIVE_PROBE first FAIL", "first")
+            validate_log(healthy + "\nSFUG_NETWORK_PROBE PASS\nSFUG_THERMAL_PROBE PASS\nSFUG_NATIVE_PROBE first PASS\nSFUG_NATIVE_PROBE first FAIL", "first")
         folia = healthy + "\nSFUG_PLATFORM_PROBE folia PASS\nSFUG_NATIVE_PROBE first PASS"
         with self.assertRaises(RuntimeError):
             validate_log(folia, "first", "folia")

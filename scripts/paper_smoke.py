@@ -14,6 +14,8 @@ import zipfile
 
 USER_AGENT = "UltimateGenerators-CI/3.0 (https://github.com/wickidcow/SF_UltimateGen)"
 CORE_SHA256 = "1be90c31dd69f42c3508e81b5575d38c57cdc12a9aa03923cf4d6774d1dc5f73"
+LEAF_PIN = 137
+LEAF_SHA256 = "c8ba76e595a9ae79032bb43d9d08a574940e7f9ef01db93fe3055e205e96e1b1"
 FOLIA_PIN = 3
 FOLIA_SHA256 = "0c4cc7dd82c40bd1effa8a9c4cacfad55d41b7dc38377900957c961c2952c022"
 FOLIA_URL = f"https://fill-data.papermc.io/v1/objects/{FOLIA_SHA256}/folia-26.3-3.jar"
@@ -149,10 +151,12 @@ def choose_leaf_build(payload, version, pin=None):
 
 
 def download_leaf(directory, version, pin):
-    if version != "26.2":
-        raise RuntimeError("Leaf runtime lane is scoped to 26.2")
+    if version != "26.2" or pin != LEAF_PIN:
+        raise RuntimeError("Leaf runtime requires reviewed 26.2 build 137")
     with fetch(f"https://dl.leafmc.one/v3/projects/leaf/versions/{version}/builds") as response:
         build, channel, url, expected = choose_leaf_build(json.load(response), version, pin)
+    if expected != LEAF_SHA256:
+        raise RuntimeError("Leaf pinned build metadata SHA-256 changed")
     target = directory / "paper.jar"
     with fetch(url) as source, target.open("wb") as output:
         shutil.copyfileobj(source, output)
@@ -203,8 +207,10 @@ def validate_log(log, phase=None, software=None):
             raise RuntimeError("Missing runtime marker: " + expected)
     if phase is not None and f"SFUG_NATIVE_PROBE {phase} PASS" not in log:
         raise RuntimeError("Missing native gameplay result: " + phase)
-    if phase == "first" and software != "folia" and "SFUG_NETWORK_PROBE PASS" not in log:
-        raise RuntimeError("Missing native network conservation result")
+    if phase == "first" and software != "folia":
+        for marker in ("SFUG_NETWORK_PROBE PASS", "SFUG_THERMAL_PROBE PASS"):
+            if marker not in log:
+                raise RuntimeError("Missing native gameplay result: " + marker)
     if phase is not None and software is not None and f"SFUG_PLATFORM_PROBE {software} PASS" not in log:
         raise RuntimeError("Missing expected runtime platform result: " + software)
     if phase is not None and software == "folia":
@@ -227,7 +233,36 @@ def validate_log(log, phase=None, software=None):
             raise RuntimeError("Runtime failure marker: " + pattern)
 
 
+def is_leaf_bootstrap(directory, label, software, permitted, exit_code, log):
+    if software != "leaf" or label != "first" or not permitted or exit_code != 0:
+        return False
+    config = directory / "config" / "leaf-loader.yml"
+    if not config.is_file() or config.is_symlink() or config.stat().st_size == 0:
+        return False
+    return ("[QuantumLeaper]" in log
+            and "leaf-loader.yml with the default settings." in log
+            and "Check it first, then start the server again." in log
+            and re.search(r"Exception|NoClassDefFoundError|Error occurred|Could not load|"
+                          r"Done \(|Enabling Slimefun|Enabling UltimateGenerators|\bERROR\b", log) is None)
+
+
 def boot(directory, label, software):
+    # Leaf's loader may perform one successful config-only bootstrap before
+    # the first actual server cycle. Do not count this as gameplay or retry a
+    # generic failure. Preserve the original console as separate evidence.
+    config = directory / "config" / "leaf-loader.yml"
+    permitted = software == "leaf" and label == "first" and not config.exists()
+    if not boot_once(directory, label, software, permitted):
+        bootstrap_log = directory / "leaf-loader.bootstrap.console.log"
+        (directory / "first.console.log").rename(bootstrap_log)
+        print("Leaf generated its default loader config; starting full first cycle.")
+        if not boot_once(directory, label, software, False):
+            raise RuntimeError("Unexpected repeated Leaf bootstrap")
+        return digest(bootstrap_log)
+    return None
+
+
+def boot_once(directory, label, software, permit_leaf_bootstrap):
     log = directory / f"{label}.console.log"
     with log.open("wb") as stream:
         process = subprocess.Popen(
@@ -240,7 +275,12 @@ def boot(directory, label, software):
                 content = read_log(log)
                 if "Done (" in content:
                     break
-                if process.poll() is not None or time.monotonic() >= deadline:
+                status = process.poll()
+                if status is not None:
+                    if is_leaf_bootstrap(directory, label, software, permit_leaf_bootstrap, status, content):
+                        return False
+                    raise RuntimeError(f"{label}: server exited with {status} before Done")
+                if time.monotonic() >= deadline:
                     raise RuntimeError(f"{label}: server did not reach Done")
                 if re.search(r"Error occurred while enabling (?:Slimefun|UltimateGenerators)", content):
                     raise RuntimeError(f"{label}: plugin enable failure")
@@ -271,6 +311,7 @@ def boot(directory, label, software):
                     process.wait()
             process.stdin.close()
     validate_log(read_log(log), label, software)
+    return True
 
 
 def main():
@@ -318,8 +359,9 @@ def main():
                    probe_sha256=digest(args.probe), installed_addon_sha256=installed_sha,
                    test_only_folia_descriptor=args.software == "folia")
     (directory / "runtime-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
-    boot(directory, "first", args.software)
+    bootstrap_sha = boot(directory, "first", args.software)
     boot(directory, "restart", args.software)
+    receipt["leaf_bootstrap_sha256"] = bootstrap_sha
     if (digest(installed_addon) != installed_sha or digest(args.addon) != receipt["addon_sha256"]
             or digest(plugins / "Slimefun-Legacy.jar") != CORE_SHA256 or digest(args.core) != CORE_SHA256
             or digest(plugins / "UltimateGeneratorsRuntimeProbe.jar") != receipt["probe_sha256"]

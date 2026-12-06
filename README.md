@@ -108,7 +108,7 @@ Item identity must remain independent of presentation. Language fixes must not c
 | Paper 26.2 | ✅ Universal 3.0.0 native gameplay/restart tests passed |
 | Purpur 26.3 build 2646 | ✅ Native gameplay/restart tests passed |
 | Folia 26.3 build 3 | ✅ Scoped experimental region tests passed; public artifact does not declare support |
-| Leaf 26.2 | 🧪 Native gameplay/restart lane added; results pending |
+| Leaf 26.2 build 137 | 🧪 Loader bootstrap identified; full runtime tests pending |
 | Spigot / CraftBukkit | ❌ Outside the current support targets |
 | Fabric / Forge / NeoForge | ❌ Not a server-mod distribution |
 
@@ -327,3 +327,9 @@ Made for **Slimefun Legacy** · Maintained by **wickidcow** · Built for the com
 [Back to top](#-ultimategenerators)
 
 </div>
+
+### Native thermal and Leaf startup validation
+
+The thermal coolant now uses Legacy's native `CoolantCell` item type so the Reactor Access Port routes it into coolant rather than fuel slots. The non-regionized native probe checks blocked outputs, port-fed uranium, full-buffer pause, 100 real progressing ticks (44,800 J and two coolant cells), an explicitly shortened final-tick fixture, exact canonical Neptunium in the access port, and completed fuel/byproduct state on restart. It does not exercise the full 1200-second burn or actual reactor explosions, and is not Folia reactor certification.
+
+Leaf 26.2 build 137's first launch intentionally generates `config/leaf-loader.yml` and exits before Slimefun enables. The downloaded official server digest is now pinned; CI accepts at most one clean, exact QuantumLeaper config-only exit on the first launch and preserves its log separately, then requires both full native gameplay boots. A loader bootstrap alone never satisfies the release evidence gate.

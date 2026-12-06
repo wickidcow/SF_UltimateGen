@@ -6,7 +6,7 @@ import pathlib
 import re
 import zipfile
 
-from paper_smoke import CORE_SHA256, FOLIA_SHA256, digest, validate_log
+from paper_smoke import CORE_SHA256, FOLIA_SHA256, LEAF_PIN, LEAF_SHA256, digest, validate_log
 
 EXPECTED_LANES = {
     "paper-1.21.11": ("paper", "1.21.11", None),
@@ -14,7 +14,7 @@ EXPECTED_LANES = {
     "paper-26.3": ("paper", "26.3", 273),
     "purpur-26.3": ("purpur", "26.3", 2646),
     "folia-26.3": ("folia", "26.3", 3),
-    "leaf-26.2": ("leaf", "26.2", None),
+    "leaf-26.2": ("leaf", "26.2", LEAF_PIN),
 }
 
 
@@ -66,6 +66,15 @@ def verify_receipts(source, addon, expected_sha, root):
         else:
             require(receipt.get("test_only_folia_descriptor") is False
                     and receipt.get("installed_addon_sha256") == expected_sha, lane + ": changed installed addon")
+        bootstrap_log = directory / "leaf-loader.bootstrap.console.log"
+        bootstrap_sha = receipt.get("leaf_bootstrap_sha256")
+        if bootstrap_sha is not None:
+            require(software == "leaf" and valid_sha(bootstrap_sha) and bootstrap_log.is_file()
+                    and digest(bootstrap_log) == bootstrap_sha, lane + ": invalid loader bootstrap evidence")
+        else:
+            require(not bootstrap_log.exists(), lane + ": unrecorded loader bootstrap log")
+        if software == "leaf":
+            require(receipt["server_sha256"] == LEAF_SHA256, lane + ": pinned Leaf digest mismatch")
         for phase in ("first", "restart"):
             log = directory / f"{phase}.console.log"
             require(receipt.get(f"{phase}_log_sha256") == digest(log), lane + ": altered console evidence")

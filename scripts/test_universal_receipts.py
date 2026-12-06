@@ -4,7 +4,7 @@ import tempfile
 import unittest
 import zipfile
 
-from paper_smoke import CORE_SHA256, FOLIA_SHA256, EXPECTED_REGISTRATION, digest
+from paper_smoke import CORE_SHA256, FOLIA_SHA256, LEAF_SHA256, EXPECTED_REGISTRATION, digest
 from verify_universal_receipts import EXPECTED_LANES, verify_receipts
 
 
@@ -26,7 +26,7 @@ class UniversalReceiptTest(unittest.TestCase):
                 result = {
                     "source_commit": source, "distribution_name": addon.name,
                     "addon_sha256": sha, "core_sha256": CORE_SHA256, "probe_sha256": "b" * 64,
-                    "server_sha256": FOLIA_SHA256 if folia else "c" * 64,
+                    "server_sha256": FOLIA_SHA256 if folia else LEAF_SHA256 if software == "leaf" else "c" * 64,
                     "software": software, "minecraft": minecraft, "server_build": pin or 42,
                     "installed_addon_sha256": "d" * 64 if folia else sha,
                     "test_only_folia_descriptor": folia, "completed": True,
@@ -41,7 +41,7 @@ class UniversalReceiptTest(unittest.TestCase):
                     if folia:
                         markers.extend(f"SFUG_FOLIA_REGION {phase} {island} PASS" for island in ("west", "east"))
                     else:
-                        markers.append("SFUG_NETWORK_PROBE PASS")
+                        markers.extend(("SFUG_NETWORK_PROBE PASS", "SFUG_THERMAL_PROBE PASS"))
                     log.write_text("\n".join(markers))
                     result[f"{phase}_log_sha256"] = digest(log)
                 (directory / "smoke-result.txt").write_text(f"PASS: two {software} boots, catalogue registration")
