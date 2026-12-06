@@ -215,7 +215,7 @@ def validate_log(log, phase=None, software=None):
         raise RuntimeError("Missing expected runtime platform result: " + software)
     if phase is not None and software == "folia":
         for island in ("west", "east"):
-            for category in ("REGION", "NETWORK", "RAINBOW"):
+            for category in ("REGION", "NETWORK", "RAINBOW", "THERMAL_PAUSED"):
                 if f"SFUG_FOLIA_{category} {phase} {island} PASS" not in log:
                     raise RuntimeError(f"Missing independent region result: {category}/{island}")
     forbidden = (
@@ -374,7 +374,7 @@ def main():
     (directory / "runtime-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     scope = ("Two independently owned regions: native fuel, refinery, storage, modular crystal link, "
              "Rainbow enclosure, local native EnergyNet/CargoNet, wrong-region rejection and clean restart; "
-             "not cross-region transport, thermal reactor, or Folia admission."
+             "thermal fuel processing intentionally paused and state retained; not cross-region transport or Folia admission."
              if args.software == "folia" else
              "Registered provider/ticker operations, actual native energy/cargo network routing and clean-restart conservation.")
     (directory / "smoke-result.txt").write_text(

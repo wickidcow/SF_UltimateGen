@@ -106,7 +106,7 @@ class PaperSmokeTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             validate_log(folia, "first", "folia")
         folia_markers = "\n".join(f"SFUG_FOLIA_{category} first {island} PASS"
-                                  for category in ("REGION", "NETWORK", "RAINBOW")
+                                  for category in ("REGION", "NETWORK", "RAINBOW", "THERMAL_PAUSED")
                                   for island in ("west", "east"))
         validate_log(folia + "\n" + folia_markers, "first", "folia")
         with self.assertRaises(RuntimeError):

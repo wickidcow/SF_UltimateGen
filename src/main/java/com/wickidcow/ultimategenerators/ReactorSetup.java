@@ -4,6 +4,7 @@ import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
 import io.github.thebusybiscuit.slimefun4.implementation.SlimefunItems;
+import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
 import io.github.thebusybiscuit.slimefun4.implementation.items.misc.CoolantCell;
 import java.util.List;
 import org.bukkit.Material;
@@ -93,12 +94,16 @@ final class ReactorSetup {
                 "&7Requires Thermal Neutron Reactor Coolant Cells",
                 "&cKeep water around all eight adjacent horizontal blocks",
                 "&cMissing water or coolant can cause an explosion",
-                "&7Use the native Reactor Access Port for automation");
+                "&7Use the native Reactor Access Port for automation",
+                "&ePaused on regionized servers pending native reactor validation");
         new ThermalNeutronReactor(groups.modular(), thermal, new ItemStack[] {
                 SlimefunItems.BLISTERING_INGOT_3, SlimefunItems.CARBONADO_EDGED_CAPACITOR,
                 SlimefunItems.BLISTERING_INGOT_3,
                 SlimefunItems.REINFORCED_PLATE, moderator, SlimefunItems.REINFORCED_PLATE,
                 moderator, SlimefunItems.REINFORCED_PLATE, moderator
         }, registeredCoolant.getItem()).register(addon);
+        if (Slimefun.getSchedulerService().isFolia()) {
+            addon.getLogger().warning("Thermal Neutron Reactor fuel processing is paused on regionized servers pending Legacy reactor validation. Stored items are preserved.");
+        }
     }
 }

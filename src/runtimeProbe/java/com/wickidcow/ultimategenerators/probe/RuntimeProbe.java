@@ -95,7 +95,6 @@ public final class RuntimeProbe extends JavaPlugin {
                 exercise(world);
                 verifyEnergyNetwork(networkOrigin(world));
                 verifyThermalReactor(world);
-                beginCargo(world);
             } else {
                 verifyRestart(world, 0);
             }
@@ -457,6 +456,8 @@ public final class RuntimeProbe extends JavaPlugin {
                     && thermalProduct.isSimilar(SlimefunItems.NEPTUNIUM)
                     && SlimefunItem.getByItem(thermalProduct) == item("NEPTUNIUM"),
                     "Thermal port byproduct did not survive restart");
+            check(amount(menu(thermalData), 25) + amount(menu(thermalPort), 25) == 0,
+                    "Thermal coolant balance changed after restart");
             check(amount(menu(thermalData), 19) + amount(menu(thermalPort), 19) == 1,
                     "Thermal fuel balance changed after restart");
             verifyDoctor();
@@ -467,7 +468,7 @@ public final class RuntimeProbe extends JavaPlugin {
     }
 
     /** Native regulator discovery and distribution, including a connector outside direct reach. */
-    /** Real native reactor and access-port transactions, with a shortened completion fixture. */
+    /** Real native reactor and access-port transactions, including every progressing fuel tick. */
     private void verifyThermalReactor(World world) {
         String thermalId = "SFUG_THERMAL_NEUTRON_REACTOR";
         String coolantId = "SFUG_THERMAL_NEUTRON_REACTOR_COOLANT_CELL";
@@ -481,7 +482,7 @@ public final class RuntimeProbe extends JavaPlugin {
         BlockMenu port = menu(portData);
         check(item(coolantId) instanceof CoolantCell, "Thermal coolant is not recognized by the native port");
         ItemStack coolant = item(coolantId).getItem().clone();
-        coolant.setAmount(3);
+        coolant.setAmount(48);
         int[] cargoSlots = port.getPreset().getSlotsAccessedByItemTransport(port,
                 ItemTransportFlow.INSERT, coolant);
         check(Arrays.equals(cargoSlots, reactor.getCoolantSlots()), "Native cargo sent coolant to fuel slots");
@@ -519,25 +520,58 @@ public final class RuntimeProbe extends JavaPlugin {
             check(reactor.getGeneratedOutputLong(location, nativeData) == 0,
                     "Full thermal buffer produced power");
         }
-        check(operation.getProgress() == 0 && amount(menu, 25) + amount(port, 25) == 3,
+        check(operation.getProgress() == 0 && amount(menu, 25) + amount(port, 25) == 48,
                 "Full buffer advanced fuel or consumed coolant");
         reactor.setCharge(location, 0L, nativeData);
-        long generated = 0;
-        for (int i = 0; i < 100; i++) {
-            generated += reactor.getGeneratedOutputLong(location, nativeData);
-        }
-        check(generated == 44_800L && operation.getProgress() == 100,
-                "Native thermal generation mismatch over 100 progressing ticks");
-        check(amount(menu, 25) + amount(port, 25) == 1,
-                "Reactor did not consume exactly two coolant cells over 100 ticks");
-        check(!reactor.willExplode(location, nativeData), "Watered and cooled reactor queued an explosion");
+        // Check a stale physical port does not expose its cached menu or take fuel.
+        Material portMaterial = portLocation.getBlock().getType();
+        portLocation.getBlock().setType(Material.STONE, false);
+        check(reactor.getGeneratedOutputLong(location, nativeData) == 448
+                && operation.getProgress() == 1 && amount(port, 25) == 48,
+                "Stale access-port material did not fail closed");
+        portLocation.getBlock().setType(portMaterial, false);
+        driveThermal(world, location, data, reactor, menu, port, operation, 448L);
+    }
 
-        // The CI probe explicitly jumps the disposable operation to its final tick.
-        // This validates the actual completion path, not a full 1200-second fuel burn.
-        operation.addProgress(operation.getTotalTicks() - operation.getProgress() - 1);
-        check(reactor.getGeneratedOutputLong(location, nativeData) == 448 && operation.isFinished()
-                && amount(menu, 25) + amount(port, 25) == 0,
-                "Final progressing thermal tick did not consume the last coolant");
+    private void driveThermal(World world, Location location, SlimefunBlockData data, Reactor reactor,
+                              BlockMenu menu, BlockMenu port,
+                              io.github.thebusybiscuit.slimefun4.implementation.operations.FuelOperation operation,
+                              long generated) {
+        try {
+            ASlimefunDataContainer nativeData = data;
+            check(!reactor.willExplode(location, nativeData), "Watered and cooled reactor queued an explosion");
+            int before = operation.getProgress();
+            int batch = Math.min(50, operation.getTotalTicks() - before);
+            for (int i = 0; i < batch; i++) {
+                generated += reactor.getGeneratedOutputLong(location, nativeData);
+            }
+            int progress = operation.getProgress();
+            check(progress == before + batch && generated == 448L * progress,
+                    "Thermal generation or native fuel progression mismatch");
+            check(amount(menu, 25) + amount(port, 25) == 48 - progress / 50,
+                    "Thermal coolant conservation mismatch");
+            long nextEnergy = generated;
+            if (!operation.isFinished()) {
+                Bukkit.getScheduler().runTaskLater(this,
+                        () -> driveThermal(world, location, data, reactor, menu, port, operation, nextEnergy), 2L);
+                return;
+            }
+            check(progress == 2400 && generated == 1_075_200L,
+                    "Full native thermal fuel cycle did not generate exactly 1,075,200 J");
+            // Let every scheduled native water check complete before testing completion.
+            Bukkit.getScheduler().runTaskLater(this,
+                    () -> finishThermal(world, location, data, reactor, menu, port, operation), 2L);
+        } catch (Throwable failure) {
+            fail("first", failure);
+        }
+    }
+
+    private void finishThermal(World world, Location location, SlimefunBlockData data, Reactor reactor,
+                               BlockMenu menu, BlockMenu port,
+                               io.github.thebusybiscuit.slimefun4.implementation.operations.FuelOperation operation) {
+        try {
+            ASlimefunDataContainer nativeData = data;
+            check(!reactor.willExplode(location, nativeData), "Full watered fuel cycle queued an explosion");
         port.replaceExistingItem(40, new ItemStack(Material.COBBLESTONE, 64));
         for (int i = 0; i < 3; i++) {
             check(reactor.getGeneratedOutputLong(location, nativeData) == 0
@@ -562,7 +596,11 @@ public final class RuntimeProbe extends JavaPlugin {
         // Do not run this reactor in a power network; this is a disposable direct
         // provider fixture. Only the real native hazard flag is observed here.
         check(!reactor.willExplode(location, nativeData), "Cooled completion queued an explosion");
-        getLogger().info("SFUG_THERMAL_PROBE PASS: native coolant routing, progression and output conservation");
+        getLogger().info("SFUG_THERMAL_PROBE PASS: all 2400 native ticks, 48 coolant cells, exact energy and output conservation");
+        beginCargo(world);
+        } catch (Throwable failure) {
+            fail("first", failure);
+        }
     }
 
     static void verifyEnergyNetwork(Location origin) {

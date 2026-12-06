@@ -37,6 +37,8 @@ final class FoliaRegionProbe {
     private static final String RAINBOW = "SFUG_RAINBOW_REACTOR";
     private static final String GLASS = "SFUG_REINFORCED_RAINBOW_GLASS";
     private static final String ALLOY = "SFUG_RAINBOW_ALLOY";
+    private static final String THERMAL = "SFUG_THERMAL_NEUTRON_REACTOR";
+    private static final String COOLANT = "SFUG_THERMAL_NEUTRON_REACTOR_COOLANT_CELL";
     private final JavaPlugin plugin;
     private final AtomicBoolean failed = new AtomicBoolean();
     private final AtomicInteger completed = new AtomicInteger();
@@ -85,6 +87,7 @@ final class FoliaRegionProbe {
                         if ("first".equals(phase)) {
                             exercise(anchor, otherCx);
                             verifyRainbow(anchor, otherCx, label);
+                            seedPausedThermal(anchor, label);
                             Location origin = fixtureOrigin(anchor);
                             RuntimeProbe.verifyEnergyNetwork(origin);
                             driveCargo(anchor, otherCx, label, RuntimeProbe.prepareCargo(origin), 0, false);
@@ -190,6 +193,42 @@ final class FoliaRegionProbe {
                 "Invalid physical module generated power");
         at(anchor, 0, -1).getBlock().setType(item(BASE).getItem().getType(), false);
         check(ender.getGeneratedOutputLong(anchor, (ASlimefunDataContainer) enderData) == 512, "Restored owned module failed");
+    }
+
+    private static Location thermalAt(Location anchor) {
+        return anchor.clone().add(0, 100, 0);
+    }
+
+    private void seedPausedThermal(Location anchor, String label) {
+        Location location = thermalAt(anchor);
+        SlimefunBlockData data = place(location, THERMAL);
+        SlimefunBlockData port = place(location.clone().add(0, 3, 0), "REACTOR_ACCESS_PORT");
+        ItemStack uranium = item("URANIUM").getItem().clone();
+        uranium.setAmount(2);
+        menu(data).replaceExistingItem(19, uranium);
+        ItemStack coolant = item(COOLANT).getItem().clone();
+        coolant.setAmount(3);
+        menu(port).replaceExistingItem(25, coolant);
+        ((EnergyNetComponent) item(THERMAL)).setCharge(location, 1024L, data);
+        verifyPausedThermal(location, data, port);
+        plugin.getLogger().info("SFUG_FOLIA_THERMAL_PAUSED first " + label + " PASS");
+    }
+
+    private static void verifyPausedThermal(Location location, SlimefunBlockData data, SlimefunBlockData port) {
+        var reactor = (io.github.thebusybiscuit.slimefun4.implementation.items.electric.reactors.Reactor) item(THERMAL);
+        ASlimefunDataContainer nativeData = data;
+        for (int i = 0; i < 60; i++) {
+            check(reactor.getGeneratedOutputLong(location, nativeData) == 0
+                    && !reactor.willExplode(location, nativeData),
+                    "Unvalidated regionized thermal reactor produced power or queued an explosion");
+        }
+        check(reactor.getMachineProcessor().getOperation(location) == null,
+                "Paused regionized thermal reactor started fuel processing");
+        check(RuntimeProbe.countCanonical(menu(data), "URANIUM", new int[] {19}) == 2
+                && RuntimeProbe.countCanonical(menu(port), COOLANT, new int[] {25}) == 3
+                && amount(menu(data), 40) == 0 && amount(menu(port), 40) == 0
+                && reactor.getChargeLong(location, nativeData) == 1024L,
+                "Paused regionized thermal reactor changed stored state");
     }
 
     private static Location fixtureOrigin(Location anchor) {
@@ -324,9 +363,11 @@ final class FoliaRegionProbe {
             SlimefunBlockData cargoSource = fixtureData(origin, 2, 100, 8);
             SlimefunBlockData cargoDestination = fixtureData(origin, 10, 100, 8);
             SlimefunBlockData rainbowData = StorageCacheUtils.getBlock(rainbowAt(anchor));
+            SlimefunBlockData thermal = StorageCacheUtils.getBlock(thermalAt(anchor));
+            SlimefunBlockData thermalPort = StorageCacheUtils.getBlock(thermalAt(anchor).add(0, 3, 0));
             if (!ready(networkStorage) || !ready(networkGlass) || !ready(networkConsumer)
                     || !ready(networkGenerator) || !ready(cargoSource) || !ready(cargoDestination)
-                    || !ready(rainbowData) || !ready(phiData) || !ready(lavaData) || !ready(extractorData) || !ready(enderData)
+                    || !ready(rainbowData) || !ready(thermal) || !ready(thermalPort) || !ready(phiData) || !ready(lavaData) || !ready(extractorData) || !ready(enderData)
                     || StorageCacheUtils.getBlock(at(anchor, 0, -1)) == null
                     || StorageCacheUtils.getBlock(at(anchor, 0, -2)) == null
                     || !activeCrystal(anchor, enderData)) {
@@ -345,6 +386,8 @@ final class FoliaRegionProbe {
             check(((EnergyNetComponent) item(EXTRACTOR)).getChargeLong(extractor, (ASlimefunDataContainer) extractorData) == 48L,
                     "Owned consumer charge changed after restart");
             verifyBiomass(menu(extractorData));
+            verifyPausedThermal(thermalAt(anchor), thermal, thermalPort);
+            plugin.getLogger().info("SFUG_FOLIA_THERMAL_PAUSED restart " + label + " PASS");
             verifyRainbowInventory(menu(rainbowData));
             plugin.getLogger().info("SFUG_FOLIA_RAINBOW restart " + label + " PASS");
             long total = fixtureCharge(origin, 13, 72, 2, PHI, networkStorage)
