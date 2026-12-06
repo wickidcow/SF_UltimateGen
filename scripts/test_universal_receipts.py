@@ -40,10 +40,10 @@ class UniversalReceiptTest(unittest.TestCase):
                                f"SFUG_NATIVE_PROBE {phase} PASS", f"SFUG_PLATFORM_PROBE {software} PASS"]
                     if folia:
                         markers.extend(f"SFUG_FOLIA_{category} {phase} {island} PASS"
-                                       for category in ("REGION", "NETWORK", "RAINBOW", "THERMAL_PAUSED")
+                                       for category in ("REGION", "NETWORK", "RAINBOW", "THERMAL_PAUSED", "FUEL_CHAIN")
                                        for island in ("west", "east"))
                     else:
-                        markers.extend(("SFUG_NETWORK_PROBE PASS", "SFUG_THERMAL_PROBE PASS"))
+                        markers.extend(("SFUG_NETWORK_PROBE PASS", "SFUG_THERMAL_PROBE PASS", f"SFUG_FUEL_CHAIN {phase} PASS"))
                     log.write_text("\n".join(markers))
                     result[f"{phase}_log_sha256"] = digest(log)
                 (directory / "smoke-result.txt").write_text(f"PASS: two {software} boots, catalogue registration")

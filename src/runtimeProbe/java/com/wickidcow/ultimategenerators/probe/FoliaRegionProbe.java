@@ -61,7 +61,7 @@ final class FoliaRegionProbe {
         check(report.getScannedEntries() == 0 && report.getFailures() == 1
                 && report.getRepairedEntries() == 0, "Doctor did not defer regionized execution");
         Slimefun.getTickerTask().pauseItemTicker(EXTRACTOR);
-        Slimefun.getTickerTask().pauseItemTicker(BIO_REFINERY);
+        FuelChainProbe.pauseTickers();
         Slimefun.getTickerTask().pauseItemTicker("ENERGY_REGULATOR");
         Slimefun.getTickerTask().pauseItemTicker("CARGO_MANAGER");
         plugin.getLogger().info("SFUG_PLATFORM_PROBE folia PASS");
@@ -90,6 +90,8 @@ final class FoliaRegionProbe {
                             seedPausedThermal(anchor, label);
                             Location origin = fixtureOrigin(anchor);
                             RuntimeProbe.verifyEnergyNetwork(origin);
+                            FuelChainProbe.run(origin);
+                            plugin.getLogger().info("SFUG_FOLIA_FUEL_CHAIN first " + label + " PASS");
                             driveCargo(anchor, otherCx, label, RuntimeProbe.prepareCargo(origin), 0, false);
                         } else {
                             verifyRestart(anchor, otherCx, label, 0);
@@ -365,7 +367,7 @@ final class FoliaRegionProbe {
             SlimefunBlockData rainbowData = StorageCacheUtils.getBlock(rainbowAt(anchor));
             SlimefunBlockData thermal = StorageCacheUtils.getBlock(thermalAt(anchor));
             SlimefunBlockData thermalPort = StorageCacheUtils.getBlock(thermalAt(anchor).add(0, 3, 0));
-            if (!ready(networkStorage) || !ready(networkGlass) || !ready(networkConsumer)
+            if (!FuelChainProbe.ready(origin) || !ready(networkStorage) || !ready(networkGlass) || !ready(networkConsumer)
                     || !ready(networkGenerator) || !ready(cargoSource) || !ready(cargoDestination)
                     || !ready(rainbowData) || !ready(thermal) || !ready(thermalPort) || !ready(phiData) || !ready(lavaData) || !ready(extractorData) || !ready(enderData)
                     || StorageCacheUtils.getBlock(at(anchor, 0, -1)) == null
@@ -389,6 +391,8 @@ final class FoliaRegionProbe {
             verifyPausedThermal(thermalAt(anchor), thermal, thermalPort);
             plugin.getLogger().info("SFUG_FOLIA_THERMAL_PAUSED restart " + label + " PASS");
             verifyRainbowInventory(menu(rainbowData));
+            FuelChainProbe.verifyPersisted(origin);
+            plugin.getLogger().info("SFUG_FOLIA_FUEL_CHAIN restart " + label + " PASS");
             plugin.getLogger().info("SFUG_FOLIA_RAINBOW restart " + label + " PASS");
             long total = fixtureCharge(origin, 13, 72, 2, PHI, networkStorage)
                     + fixtureCharge(origin, 8, 72, 2, "SFUG_GLASS_ELECTRICITY_TRANSMITTER", networkGlass)

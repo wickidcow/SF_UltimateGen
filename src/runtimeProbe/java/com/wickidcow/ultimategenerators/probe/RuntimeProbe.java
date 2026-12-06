@@ -81,7 +81,7 @@ public final class RuntimeProbe extends JavaPlugin {
                     "Unexpected native server platform: " + platform);
             getLogger().info("SFUG_PLATFORM_PROBE " + expectedPlatform + " PASS");
             Slimefun.getTickerTask().pauseItemTicker(EXTRACTOR);
-            Slimefun.getTickerTask().pauseItemTicker(BIO_REFINERY);
+            FuelChainProbe.pauseTickers();
             Slimefun.getTickerTask().pauseItemTicker("ENERGY_REGULATOR");
             Slimefun.getTickerTask().pauseItemTicker("CARGO_MANAGER");
             heldChunk = world.getChunkAt(256, 256);
@@ -94,6 +94,8 @@ public final class RuntimeProbe extends JavaPlugin {
                 verifyDoctor();
                 exercise(world);
                 verifyEnergyNetwork(networkOrigin(world));
+                FuelChainProbe.run(networkOrigin(world));
+                getLogger().info("SFUG_FUEL_CHAIN first PASS");
                 verifyThermalReactor(world);
             } else {
                 verifyRestart(world, 0);
@@ -413,7 +415,7 @@ public final class RuntimeProbe extends JavaPlugin {
             SlimefunBlockData cargoDestination = StorageCacheUtils.getBlock(netAt(world, 10, 100, 8));
             SlimefunBlockData thermalData = StorageCacheUtils.getBlock(netAt(world, 8, 120, 8));
             SlimefunBlockData thermalPort = StorageCacheUtils.getBlock(netAt(world, 8, 123, 8));
-            if (!ready(networkStorage) || !ready(networkGlass) || !ready(networkConsumer)
+            if (!FuelChainProbe.ready(networkOrigin(world)) || !ready(networkStorage) || !ready(networkGlass) || !ready(networkConsumer)
                     || !ready(networkGenerator) || !ready(cargoSource) || !ready(cargoDestination)
                     || !ready(thermalData) || !ready(thermalPort)
                     || !ready(storageData) || !ready(dragonData) || !ready(extractorData) || !ready(lavaData)
@@ -460,6 +462,8 @@ public final class RuntimeProbe extends JavaPlugin {
                     "Thermal coolant balance changed after restart");
             check(amount(menu(thermalData), 19) + amount(menu(thermalPort), 19) == 1,
                     "Thermal fuel balance changed after restart");
+            FuelChainProbe.verifyPersisted(networkOrigin(world));
+            getLogger().info("SFUG_FUEL_CHAIN restart PASS");
             verifyDoctor();
             pass("restart");
         } catch (Throwable failure) {
