@@ -72,8 +72,9 @@ public final class RuntimeProbe extends JavaPlugin {
             }
             String expectedPlatform = System.getProperty("sfug.runtime.platform", "");
             String platform = (Bukkit.getName() + " " + Bukkit.getVersion()).toLowerCase(java.util.Locale.ROOT);
-            check(("paper".equals(expectedPlatform) && platform.contains("paper") && !platform.contains("purpur"))
-                    || ("purpur".equals(expectedPlatform) && platform.contains("purpur")),
+            check(("paper".equals(expectedPlatform) && platform.contains("paper") && !platform.contains("purpur") && !platform.contains("leaf"))
+                    || ("purpur".equals(expectedPlatform) && platform.contains("purpur"))
+                    || ("leaf".equals(expectedPlatform) && platform.contains("leaf")),
                     "Unexpected native server platform: " + platform);
             getLogger().info("SFUG_PLATFORM_PROBE " + expectedPlatform + " PASS");
             Slimefun.getTickerTask().pauseItemTicker(EXTRACTOR);

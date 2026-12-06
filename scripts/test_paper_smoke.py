@@ -2,7 +2,7 @@ import unittest
 import pathlib
 import tempfile
 import zipfile
-from paper_smoke import choose_build, validate_log, purpur_checksum, prepare_folia_fixture, EXPECTED_REGISTRATION
+from paper_smoke import choose_build, validate_log, purpur_checksum, prepare_folia_fixture, choose_leaf_build, EXPECTED_REGISTRATION
 
 
 class PaperSmokeTest(unittest.TestCase):
@@ -24,6 +24,28 @@ class PaperSmokeTest(unittest.TestCase):
                     dict(metadata, sha256="bad")):
             with self.assertRaises(RuntimeError):
                 purpur_checksum(bad, "26.3", 2646)
+
+    def test_leaf_selection_requires_exact_official_default_jar(self):
+        def build(number):
+            name = f"leaf-26.2-{number}.jar"
+            return {"id": number, "channel": "BETA", "downloads": {"server:default": {
+                "name": name, "url": f"https://dl-data.leafmc.one/leaf/26.2/{number}/{name}",
+                "checksums": {"sha256": "f" * 64}}}}
+        self.assertEqual(135, choose_leaf_build([build(135), build(134)], "26.2")[0])
+        self.assertEqual(134, choose_leaf_build([build(135), build(134)], "26.2", 134)[0])
+        for malformed in ([], {}, [build(135), build(135)], [{"id": "135"}]):
+            with self.assertRaises(RuntimeError):
+                choose_leaf_build(malformed, "26.2")
+        with self.assertRaises(RuntimeError):
+            choose_leaf_build([build(135)], "26.3")
+        with self.assertRaises(RuntimeError):
+            choose_leaf_build([build(135)], "26.2", 999)
+        for key, value in (("url", "https://example.com/leaf.jar"), ("name", "leaf.jar"),
+                           ("checksums", {"sha256": "bad"})):
+            candidate = build(135)
+            candidate["downloads"]["server:default"][key] = value
+            with self.assertRaises(RuntimeError):
+                choose_leaf_build([candidate], "26.2")
 
     def test_folia_fixture_changes_only_descriptor(self):
         with tempfile.TemporaryDirectory() as work:

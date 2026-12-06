@@ -89,7 +89,7 @@ jobs:
           gradle dependencyInsight --dependency io.papermc.paper:paper-api --configuration compileClasspath --no-daemon -PpaperApiVersion=26.3.build.273-stable >> "$GITHUB_STEP_SUMMARY"
           sha256sum -c ci-inputs/SHA256SUMS
       - name: Verify runtime harness contracts
-        run: python3 -m unittest discover -s scripts -p 'test_paper_smoke.py' -v
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
       - name: Upload the only distributable JAR (raw, no ZIP wrapper)
         uses: actions/upload-artifact@v7
         with:
@@ -139,6 +139,10 @@ jobs:
             minecraft: '26.3'
             server_build: '3'
             software: folia
+          - lane: leaf-26.2
+            minecraft: '26.2'
+            server_build: ''
+            software: leaf
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
@@ -177,6 +181,7 @@ jobs:
           args=()
           if [[ -n "$SERVER_BUILD" ]]; then args+=(--server-build "$SERVER_BUILD"); fi
           python3 scripts/paper_smoke.py --software "$SERVER_SOFTWARE" --minecraft "$MINECRAFT_VERSION" "${args[@]}" \
+            --source "$(git rev-parse HEAD)" \
             --core .deps/Slimefun-Legacy.jar --addon "dist/$ADDON_NAME" \
             --probe ci-inputs/UltimateGeneratorsRuntimeProbe.jar \
             --work build/native-smoke
@@ -190,3 +195,37 @@ jobs:
             build/native-smoke/runtime-receipt.json
             build/native-smoke/smoke-result.txt
           if-no-files-found: warn
+
+  verify:
+    name: Verify universal artifact and all native receipts
+    needs: [build, native]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.build.outputs.jar_name }}
+          path: dist/
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: native-smoke-*
+          path: receipts/
+          merge-multiple: false
+      - name: Validate exact source, server identity, native logs and shared artifact
+        env:
+          JAR_NAME: ${{ needs.build.outputs.jar_name }}
+          JAR_SHA256: ${{ needs.build.outputs.addon_sha256 }}
+        run: |
+          set -euo pipefail
+          python3 scripts/verify_universal_receipts.py \
+            --source "$(git rev-parse HEAD)" --addon "dist/$JAR_NAME" \
+            --sha256 "$JAR_SHA256" --receipts receipts/ \
+            --output universal-verification.json
+          cat universal-verification.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: universal-verification
+          path: universal-verification.json
+          archive: false
+          if-no-files-found: error

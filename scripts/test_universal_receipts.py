@@ -1,0 +1,65 @@
+import json
+import pathlib
+import tempfile
+import unittest
+import zipfile
+
+from paper_smoke import CORE_SHA256, FOLIA_SHA256, EXPECTED_REGISTRATION, digest
+from verify_universal_receipts import EXPECTED_LANES, verify_receipts
+
+
+class UniversalReceiptTest(unittest.TestCase):
+    def test_requires_exact_complete_runtime_matrix(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            addon = root / "SF_UltimateGenerator3.0.0.jar"
+            with zipfile.ZipFile(addon, "w") as jar:
+                jar.writestr("plugin.yml", "name: UltimateGenerators\nversion: '3.0.0'\n")
+            sha = digest(addon)
+            source = "a" * 40
+            receipts = root / "receipts"
+            receipts.mkdir()
+            for lane, (software, minecraft, pin) in EXPECTED_LANES.items():
+                directory = receipts / ("native-smoke-" + lane)
+                directory.mkdir()
+                folia = software == "folia"
+                result = {
+                    "source_commit": source, "distribution_name": addon.name,
+                    "addon_sha256": sha, "core_sha256": CORE_SHA256, "probe_sha256": "b" * 64,
+                    "server_sha256": FOLIA_SHA256 if folia else "c" * 64,
+                    "software": software, "minecraft": minecraft, "server_build": pin or 42,
+                    "installed_addon_sha256": "d" * 64 if folia else sha,
+                    "test_only_folia_descriptor": folia, "completed": True,
+                }
+                for phase in ("first", "restart"):
+                    log = directory / f"{phase}.console.log"
+                    markers = ["Done (", "Enabling Slimefun v4.1.83",
+                               "Enabling UltimateGenerators v3.0.0", EXPECTED_REGISTRATION,
+                               "Creative Endless Generator production: disabled",
+                               "Disabling UltimateGenerators v3.0.0", "Disabling Slimefun v4.1.83",
+                               f"SFUG_NATIVE_PROBE {phase} PASS", f"SFUG_PLATFORM_PROBE {software} PASS"]
+                    if folia:
+                        markers.extend(f"SFUG_FOLIA_REGION {phase} {island} PASS" for island in ("west", "east"))
+                    else:
+                        markers.append("SFUG_NETWORK_PROBE PASS")
+                    log.write_text("\n".join(markers))
+                    result[f"{phase}_log_sha256"] = digest(log)
+                (directory / "smoke-result.txt").write_text(f"PASS: two {software} boots, catalogue registration")
+                (directory / "runtime-receipt.json").write_text(json.dumps(result))
+            self.assertEqual("PASS", verify_receipts(source, addon, sha, receipts)["status"])
+            path = receipts / "native-smoke-leaf-26.2" / "runtime-receipt.json"
+            original = json.loads(path.read_text())
+            for key, value in (("addon_sha256", "e" * 64), ("completed", False),
+                               ("source_commit", "f" * 40), ("installed_addon_sha256", "e" * 64),
+                               ("software", "paper"), ("first_log_sha256", "e" * 64)):
+                path.write_text(json.dumps(dict(original, **{key: value})))
+                with self.subTest(key=key), self.assertRaises(RuntimeError):
+                    verify_receipts(source, addon, sha, receipts)
+            path.write_text(json.dumps(original))
+            (path.parent / "restart.console.log").write_text("tampered")
+            with self.assertRaises(RuntimeError):
+                verify_receipts(source, addon, sha, receipts)
+
+
+if __name__ == "__main__":
+    unittest.main()

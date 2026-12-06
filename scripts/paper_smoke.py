@@ -117,6 +117,53 @@ def download_folia(directory, version, pin):
             "channel": "pinned-experimental"}
 
 
+def choose_leaf_build(payload, version, pin=None):
+    if version != "26.2":
+        raise RuntimeError("Leaf runtime lane is scoped to 26.2")
+    if not isinstance(payload, list) or not payload or any(
+            not isinstance(row, dict) or type(row.get("id")) is not int or row["id"] <= 0
+            for row in payload):
+        raise RuntimeError("Leaf v3 returned an invalid build list")
+    ids = [row["id"] for row in payload]
+    if len(set(ids)) != len(ids):
+        raise RuntimeError("Leaf v3 returned duplicate build IDs")
+    candidates = [row for row in payload if pin is None or row["id"] == pin]
+    if not candidates:
+        raise RuntimeError("Requested Leaf build is unavailable")
+    build = max(candidates, key=lambda row: row["id"])
+    build_id = build["id"]
+    channel = build.get("channel")
+    if channel not in ("ALPHA", "BETA", "STABLE", "RECOMMENDED"):
+        raise RuntimeError("Leaf v3 returned an unknown channel")
+    downloads = build.get("downloads")
+    artifact = downloads.get("server:default") if isinstance(downloads, dict) else None
+    filename = f"leaf-{version}-{build_id}.jar"
+    url = f"https://dl-data.leafmc.one/leaf/{version}/{build_id}/{filename}"
+    if not isinstance(artifact, dict) or artifact.get("name") != filename or artifact.get("url") != url:
+        raise RuntimeError("Leaf v3 returned an untrusted default server download")
+    checksums = artifact.get("checksums")
+    expected = checksums.get("sha256") if isinstance(checksums, dict) else None
+    if not isinstance(expected, str) or re.fullmatch(r"[0-9a-fA-F]{64}", expected) is None:
+        raise RuntimeError("Leaf v3 omitted a valid SHA-256")
+    return build_id, channel, url, expected.lower()
+
+
+def download_leaf(directory, version, pin):
+    if version != "26.2":
+        raise RuntimeError("Leaf runtime lane is scoped to 26.2")
+    with fetch(f"https://dl.leafmc.one/v3/projects/leaf/versions/{version}/builds") as response:
+        build, channel, url, expected = choose_leaf_build(json.load(response), version, pin)
+    target = directory / "paper.jar"
+    with fetch(url) as source, target.open("wb") as output:
+        shutil.copyfileobj(source, output)
+    actual = digest(target)
+    if actual != expected or not zipfile.is_zipfile(target):
+        raise RuntimeError("Leaf SHA-256 or JAR validation failed")
+    return {"software": "leaf", "minecraft": version, "server_build": build,
+            "server_sha256": actual, "server_url": url, "channel": channel,
+            "upstream_checksum_algorithm": "sha256", "upstream_checksum": expected}
+
+
 def prepare_folia_fixture(source, target):
     # Modify only an isolated install copy, never the distributable artifact.
     # No server override, no disabled protection check, no extra class edits.
@@ -229,13 +276,16 @@ def boot(directory, label, software):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--minecraft", required=True, choices=("1.21.11", "26.2", "26.3"))
-    parser.add_argument("--software", choices=("paper", "purpur", "folia"), default="paper")
+    parser.add_argument("--software", choices=("paper", "purpur", "folia", "leaf"), default="paper")
     parser.add_argument("--server-build", "--paper-build", dest="server_build", type=int)
     parser.add_argument("--core", type=pathlib.Path, required=True)
     parser.add_argument("--addon", type=pathlib.Path, required=True)
     parser.add_argument("--probe", type=pathlib.Path, required=True)
     parser.add_argument("--work", type=pathlib.Path, required=True)
+    parser.add_argument("--source", required=True)
     args = parser.parse_args()
+    if re.fullmatch(r"[0-9a-f]{40}", args.source) is None:
+        raise RuntimeError("Expected the exact checked-out source commit")
     if args.work.exists():
         raise RuntimeError("Smoke work directory must be new; refusing to reuse or delete server data")
     if (digest(args.core) != CORE_SHA256 or not zipfile.is_zipfile(args.addon)
@@ -261,17 +311,24 @@ def main():
         "level-name=smoke-world\nlevel-type=minecraft:flat\ngenerate-structures=false\n"
         "max-players=1\nspawn-protection=0\nview-distance=2\nsimulation-distance=2\n"
         "pause-when-empty-seconds=-1\nenable-query=false\nenable-rcon=false\n", encoding="utf-8")
-    downloader = {"paper": download_paper, "purpur": download_purpur, "folia": download_folia}[args.software]
+    downloader = {"paper": download_paper, "purpur": download_purpur, "folia": download_folia, "leaf": download_leaf}[args.software]
     receipt = downloader(directory, args.minecraft, args.server_build)
-    receipt.update(distribution_name=args.addon.name,
+    receipt.update(source_commit=args.source, distribution_name=args.addon.name,
                    core_sha256=digest(args.core), addon_sha256=digest(args.addon),
                    probe_sha256=digest(args.probe), installed_addon_sha256=installed_sha,
                    test_only_folia_descriptor=args.software == "folia")
     (directory / "runtime-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     boot(directory, "first", args.software)
     boot(directory, "restart", args.software)
-    if digest(installed_addon) != installed_sha or digest(args.core) != CORE_SHA256:
-        raise RuntimeError("Installed addon or pinned source core changed during the test")
+    if (digest(installed_addon) != installed_sha or digest(args.addon) != receipt["addon_sha256"]
+            or digest(plugins / "Slimefun-Legacy.jar") != CORE_SHA256 or digest(args.core) != CORE_SHA256
+            or digest(plugins / "UltimateGeneratorsRuntimeProbe.jar") != receipt["probe_sha256"]
+            or digest(directory / "paper.jar") != receipt["server_sha256"]):
+        raise RuntimeError("A verified runtime artifact changed during testing")
+    receipt["first_log_sha256"] = digest(directory / "first.console.log")
+    receipt["restart_log_sha256"] = digest(directory / "restart.console.log")
+    receipt["completed"] = True
+    (directory / "runtime-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     scope = ("Two independently owned regions: native fuel, refinery, storage, modular crystal link, "
              "wrong-region rejection and clean restart; not cross-region transport or Folia admission."
              if args.software == "folia" else

@@ -104,11 +104,11 @@ Item identity must remain independent of presentation. Language fixes must not c
 
 | Server software | Status |
 | --- | --- |
-| Paper 1.21.11 / 26.3 | ✅ Previous native gameplay/network/Doctor tests passed; single-artifact retest pending |
-| Paper 26.2 | 🧪 Intermediate-version runtime lane added |
+| Paper 1.21.11 / 26.3 | ✅ Universal 3.0.0 native gameplay/network/Doctor tests passed |
+| Paper 26.2 | ✅ Universal 3.0.0 native gameplay/restart tests passed |
 | Purpur 26.3 build 2646 | ✅ Native gameplay/restart tests passed |
-| Folia 26.3 build 3 | 🧪 Separate test-only region fixture; public artifact does not declare support |
-| Leaf | ⚠️ Planned compatibility evaluation |
+| Folia 26.3 build 3 | ✅ Scoped experimental region tests passed; public artifact does not declare support |
+| Leaf 26.2 | 🧪 Native gameplay/restart lane added; results pending |
 | Spigot / CraftBukkit | ❌ Outside the current support targets |
 | Fabric / Forge / NeoForge | ❌ Not a server-mod distribution |
 
@@ -223,6 +223,10 @@ The Ender column checks two loaded block-cache identities. The Rainbow enclosure
 `SFUG_ENDLESS_GENERATOR` is registered with no survival crafting recipe and is hidden from the guide by default. The default configuration disables new power production. A server administrator must explicitly set `creative-endless-generator: true` and restart before distributing it. At redstone signal 0 it produces no power; each signal level contributes 256 J/Slimefun tick, up to 3,840 J/tick (nominal 7,680 J/s). The buffer is 3,840 J. Disabling production does not erase an existing stored charge.
 
 World access requires the owning scheduler context and an already loaded chunk. The generator has no repeating task and uses an inert obsidian shell. Modular generation now also verifies the actual physical module material alongside the cached identity, with same-chunk bounds and ownership checks.
+
+## Universal artifact evidence
+
+The exact baseline-compiled `SF_UltimateGenerator3.0.0.jar` passed all five runtime lanes in [run 47589224591](https://github.com/wickidcow/SF_UltimateGen/actions/runs/47589224591), including the scoped private Folia fixture. Its SHA-256 was `5c692564649b39316fe335a98e8cb42150e662051419cd625d5c8dfbc013c34f`. New CI adds Leaf 26.2 using the official Fill v3 default-server metadata, exact filename/URL and SHA-256 validation. Leaf 26.3 is not asserted. A final aggregate job checks the source commit, distribution, installed artifact, core and probe checksums, both native log digests and all six platform receipts; a passing aggregate does not authorize an automatic release or Folia admission.
 
 ## Paper-family runtime validation
 
