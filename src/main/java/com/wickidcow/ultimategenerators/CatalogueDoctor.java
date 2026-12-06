@@ -36,7 +36,7 @@ final class CatalogueDoctor implements AddonDoctor {
     @Override
     public AddonDoctorReport runDoctor(boolean repair) {
         List<String> details = new ArrayList<>();
-        details.add("Scope: registered catalogue and detached canonical item copies only.");
+        details.add("Scope: registered catalogue, native guide/recipe registry and detached canonical item copies only.");
         details.add("Historical IDs are not aliases. No stored item, world or machine migration is enabled.");
         if (repair) {
             details.add("Repair requested: this provider is read-only; no items will be rewritten.");
@@ -91,6 +91,9 @@ final class CatalogueDoctor implements AddonDoctor {
                 details.add(id + ": diagnostic failed (" + failure.getClass().getSimpleName() + ").");
             }
         }
+        CatalogueRecipeAudit.Result recipes = CatalogueRecipeAudit.inspect(addon, expectedIds, details);
+        issues += recipes.issues();
+        failures += recipes.failures();
         details.add("Intentionally disabled items skipped: " + disabled);
         details.add("Stack-compatible native serialization differences (informational): " + nativeDrift);
         details.add("Read-only checks complete. No live inventory or block was opened or edited.");

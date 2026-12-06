@@ -96,6 +96,7 @@ public final class RuntimeProbe extends JavaPlugin {
             Slimefun.getDatabaseManager().getBlockDataController().getChunkData(networkChunk);
             if ("first".equals(phase)) {
                 verifyDoctor();
+                verifyDoctorRecipeControls();
                 exercise(world);
                 verifyEnergyNetwork(networkOrigin(world));
                 FuelChainProbe.run(networkOrigin(world));
@@ -835,6 +836,63 @@ public final class RuntimeProbe extends JavaPlugin {
             count += stack.getAmount();
         }
         return count;
+    }
+
+    /** Test-only negative controls, restoring the exact native registry state in finally. */
+    private static void verifyDoctorRecipeControls() {
+        AddonDoctor doctor = Bukkit.getServicesManager().getRegistrations(AddonDoctor.class).stream()
+                .filter(registration -> registration.getPlugin().getName().equals("UltimateGenerators"))
+                .map(registration -> registration.getProvider()).findFirst().orElseThrow();
+        SlimefunItem creative = item("SFUG_ENDLESS_GENERATOR");
+        var visible = creative.getItemGroup().getItems();
+        check(!visible.contains(creative), "Creative item was visible before the negative control");
+        visible.add(creative);
+        try {
+            var report = doctor.runDoctor(false);
+            check(report.getIssues() > 0 && report.getRepairedEntries() == 0,
+                    "Doctor missed a hidden creative guide entry");
+        } finally {
+            visible.remove(creative);
+        }
+
+        SlimefunItem pellet = item("SFUG_BIOFUEL_PELLET");
+        var group = pellet.getItemGroup().getItems();
+        int position = group.indexOf(pellet);
+        check(position >= 0, "Survival guide entry missing before negative control");
+        group.remove(position);
+        try {
+            var report = doctor.runDoctor(true);
+            check(report.getIssues() > 0 && report.getRepairedEntries() == 0 && !group.contains(pellet),
+                    "Doctor missed a removed guide entry or changed the native registry");
+        } finally {
+            group.add(position, pellet);
+        }
+        var crafting = (io.github.thebusybiscuit.slimefun4.core.multiblocks.MultiBlockMachine)
+                io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType.ENHANCED_CRAFTING_TABLE.getMachine();
+        var recipes = crafting.getRecipes();
+        int target = -1;
+        for (int n = 1; n < recipes.size(); n += 2) {
+            ItemStack[] outputs = recipes.get(n);
+            if (outputs.length == 1 && SlimefunItem.getByItem(outputs[0]) == pellet) {
+                target = n - 1;
+                break;
+            }
+        }
+        check(target >= 0, "Missing native pellet crafting recipe before negative control");
+        ItemStack[] input = recipes.get(target);
+        ItemStack[] output = recipes.get(target + 1);
+        int size = recipes.size();
+        recipes.add(input);
+        recipes.add(output);
+        try {
+            var report = doctor.runDoctor(false);
+            check(report.getIssues() > 0 && report.getRepairedEntries() == 0,
+                    "Doctor missed a duplicate native crafting recipe");
+        } finally {
+            recipes.remove(size + 1);
+            recipes.remove(size);
+        }
+        verifyDoctor();
     }
 
     private static void verifyDoctor() {
