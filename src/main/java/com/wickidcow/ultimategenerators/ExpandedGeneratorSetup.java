@@ -1,5 +1,6 @@
 package com.wickidcow.ultimategenerators;
 
+import com.xzavier0722.mc.plugin.slimefun4.storage.controller.ASlimefunDataContainer;
 import io.github.thebusybiscuit.slimefun4.api.items.ItemGroup;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.Objects;
 import me.mrCookieSlime.Slimefun.Objects.SlimefunItem.abstractItems.AGenerator;
 import me.mrCookieSlime.Slimefun.api.inventory.BlockMenuPreset;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 
@@ -99,6 +101,9 @@ final class ExpandedGeneratorSetup {
         ExpandedCoal(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe) {
             super(group, item, RecipeType.ENHANCED_CRAFTING_TABLE, recipe);
         }
+        @Override public int getGeneratedOutput(Location location, ASlimefunDataContainer data) {
+            return GeneratorGuard.allows(this, location, data) ? super.getGeneratedOutput(location, data) : 0;
+        }
         @Override public int[] getInputSlots() { return ExpandedSlots.inputs(); }
         @Override public int[] getOutputSlots() { return ExpandedSlots.outputs(); }
     }
@@ -106,6 +111,9 @@ final class ExpandedGeneratorSetup {
     private static final class ExpandedBio extends BioGenerator {
         ExpandedBio(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe) {
             super(group, item, RecipeType.ENHANCED_CRAFTING_TABLE, recipe);
+        }
+        @Override public int getGeneratedOutput(Location location, ASlimefunDataContainer data) {
+            return GeneratorGuard.allows(this, location, data) ? super.getGeneratedOutput(location, data) : 0;
         }
         @Override public int[] getInputSlots() { return ExpandedSlots.inputs(); }
         @Override public int[] getOutputSlots() { return ExpandedSlots.outputs(); }
@@ -115,6 +123,9 @@ final class ExpandedGeneratorSetup {
         ExpandedLava(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe) {
             super(group, item, RecipeType.ENHANCED_CRAFTING_TABLE, recipe);
         }
+        @Override public int getGeneratedOutput(Location location, ASlimefunDataContainer data) {
+            return GeneratorGuard.allows(this, location, data) ? super.getGeneratedOutput(location, data) : 0;
+        }
         @Override public int[] getInputSlots() { return ExpandedSlots.inputs(); }
         @Override public int[] getOutputSlots() { return ExpandedSlots.outputs(); }
     }
@@ -122,6 +133,9 @@ final class ExpandedGeneratorSetup {
     private static final class ExpandedCombustion extends CombustionGenerator {
         ExpandedCombustion(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe) {
             super(group, item, RecipeType.ENHANCED_CRAFTING_TABLE, recipe);
+        }
+        @Override public int getGeneratedOutput(Location location, ASlimefunDataContainer data) {
+            return GeneratorGuard.allows(this, location, data) ? super.getGeneratedOutput(location, data) : 0;
         }
         @Override public int[] getInputSlots() { return ExpandedSlots.inputs(); }
         @Override public int[] getOutputSlots() { return ExpandedSlots.outputs(); }

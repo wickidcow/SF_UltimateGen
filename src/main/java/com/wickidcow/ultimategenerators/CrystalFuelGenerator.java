@@ -30,8 +30,8 @@ final class CrystalFuelGenerator extends ModularFuelGenerator {
     }
 
     @Override
-    public int getGeneratedOutput(Location location, ASlimefunDataContainer data) {
-        int base = super.getGeneratedOutput(location, data);
+    protected int generateFromLiveBlock(Location location, ASlimefunDataContainer data) {
+        int base = super.generateFromLiveBlock(location, data);
         if (base <= 0) {
             return base;
         }

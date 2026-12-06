@@ -6,7 +6,6 @@ import com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils;
 import io.github.thebusybiscuit.slimefun4.api.items.ItemGroup;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
-import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
 import me.mrCookieSlime.Slimefun.Objects.SlimefunItem.abstractItems.MachineFuel;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -22,19 +21,11 @@ final class RainbowFuelGenerator extends FuelGenerator {
     }
 
     @Override
-    public int getGeneratedOutput(Location location, ASlimefunDataContainer data) {
-        var scheduler = Slimefun.getSchedulerService();
-        if (data == null || !data.isDataLoaded() || data.isPendingRemove()
-                || !getId().equals(data.getSfId()) || !scheduler.isOwnedByCurrentRegion(location)) {
-            return 0;
-        }
+    protected int generateFromLiveBlock(Location location, ASlimefunDataContainer data) {
         var world = location.getWorld();
         int x = location.getBlockX(), y = location.getBlockY(), z = location.getBlockZ();
-        if (world == null || !RainbowStructure.fitsSingleChunk(x, z)
+        if (!RainbowStructure.fitsSingleChunk(x, z)
                 || y - 2 < world.getMinHeight() || y + 2 >= world.getMaxHeight()
-                || !world.isChunkLoaded(x >> 4, z >> 4)
-                || StorageCacheUtils.getBlock(location) != data
-                || location.getBlock().getType() != getItem().getType()
                 // Neighbor signal includes weak power (e.g. a redstone block in the shaft).
                 // Direct strong-power-only checks miss that ordinary redstone control.
                 || location.getBlock().isBlockIndirectlyPowered()) {
@@ -86,7 +77,7 @@ final class RainbowFuelGenerator extends FuelGenerator {
         })) {
             return 0;
         }
-        int base = super.getGeneratedOutput(location, data);
+        int base = super.generateFromLiveBlock(location, data);
         return RainbowStructure.weatherOutput(base, base > 0 && world.isThundering(), room);
     }
 }

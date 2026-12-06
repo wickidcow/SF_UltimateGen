@@ -95,6 +95,8 @@ final class FoliaRegionProbe {
                             plugin.getLogger().info("SFUG_FOLIA_EXPANDED_FUEL first " + label + " PASS");
                             SolarStorageProbe.seed(origin);
                             RefineryRestartProbe.seed(origin);
+                            IdleFuelProbe.seed(origin);
+                            plugin.getLogger().info("SFUG_FOLIA_IDLE_FUEL first " + label + " PASS");
                             plugin.getLogger().info("SFUG_FOLIA_REFINERY_RESTART first " + label + " PASS");
                             plugin.getLogger().info("SFUG_FOLIA_FUEL_CHAIN first " + label + " PASS");
                             ModularCycleProbe.start(plugin, anchor, rainbowAt(anchor), initialRainbowOutput, () -> {
@@ -191,6 +193,8 @@ final class FoliaRegionProbe {
         Location remote = new Location(anchor.getWorld(), (otherCx << 4) + 8, 72, (otherCx << 4) + 8);
         check(ender.getGeneratedOutputLong(remote, (ASlimefunDataContainer) enderData) == 0 && amount(enderMenu, 19) == 1,
                 "Modular generator crossed a region boundary");
+        IdleFuelProbe.assertIdleFull((AGenerator) ender, anchor, enderData, 19);
+        ender.setCharge(anchor, 0L, enderData);
         check(ender.getGeneratedOutputLong(anchor, (ASlimefunDataContainer) enderData) == 0 && amount(enderMenu, 19) == 0,
                 "Complete owned structure did not start");
         at(anchor, 0, 1).getBlock().setType(Material.OBSIDIAN, false);
@@ -284,6 +288,8 @@ final class FoliaRegionProbe {
         check(!Bukkit.isOwnedByCurrentRegion(remote)
                 && generator.getGeneratedOutputLong(remote, nativeData) == 0
                 && amount(menu, 19) == 2, "Rainbow reactor accessed a non-owned location");
+        IdleFuelProbe.assertIdleFull(generator, core, data, 19);
+        generator.setCharge(core, 0L, nativeData);
         check(generator.getGeneratedOutputLong(core, nativeData) == 0 && amount(menu, 19) == 1,
                 "Complete owned Rainbow reactor did not start");
         var operation = Objects.requireNonNull(generator.getMachineProcessor().getOperation(core));
@@ -379,7 +385,7 @@ final class FoliaRegionProbe {
             SlimefunBlockData rainbowData = StorageCacheUtils.getBlock(rainbowAt(anchor));
             SlimefunBlockData thermal = StorageCacheUtils.getBlock(thermalAt(anchor));
             SlimefunBlockData thermalPort = StorageCacheUtils.getBlock(thermalAt(anchor).add(0, 3, 0));
-            if (!RefineryRestartProbe.ready(origin) || !ModularCycleProbe.ready(anchor, rainbowAt(anchor)) || !ExpandedFuelProbe.ready(origin) || !SolarStorageProbe.ready(origin) || !FuelChainProbe.ready(origin) || !ready(networkStorage) || !ready(networkGlass) || !ready(networkConsumer)
+            if (!IdleFuelProbe.ready(origin) || !RefineryRestartProbe.ready(origin) || !ModularCycleProbe.ready(anchor, rainbowAt(anchor)) || !ExpandedFuelProbe.ready(origin) || !SolarStorageProbe.ready(origin) || !FuelChainProbe.ready(origin) || !ready(networkStorage) || !ready(networkGlass) || !ready(networkConsumer)
                     || !ready(networkGenerator) || !ready(cargoSource) || !ready(cargoDestination)
                     || !ready(rainbowData) || !ready(thermal) || !ready(thermalPort) || !ready(phiData) || !ready(lavaData) || !ready(extractorData) || !ready(enderData)
                     || StorageCacheUtils.getBlock(at(anchor, 0, -1)) == null
@@ -407,6 +413,8 @@ final class FoliaRegionProbe {
             plugin.getLogger().info("SFUG_FOLIA_MODULAR_CYCLE restart " + label + " PASS");
             FuelChainProbe.verifyPersisted(origin);
             RefineryRestartProbe.verifyRestart(origin);
+            IdleFuelProbe.verifyRestart(origin);
+            plugin.getLogger().info("SFUG_FOLIA_IDLE_FUEL restart " + label + " PASS");
             plugin.getLogger().info("SFUG_FOLIA_REFINERY_RESTART restart " + label + " PASS");
             ExpandedFuelProbe.verifyPersisted(origin);
             plugin.getLogger().info("SFUG_FOLIA_EXPANDED_FUEL restart " + label + " PASS");

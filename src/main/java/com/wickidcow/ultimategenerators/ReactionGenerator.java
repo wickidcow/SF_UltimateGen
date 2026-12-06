@@ -1,11 +1,13 @@
 package com.wickidcow.ultimategenerators;
 
+import com.xzavier0722.mc.plugin.slimefun4.storage.controller.ASlimefunDataContainer;
 import io.github.thebusybiscuit.slimefun4.api.items.ItemGroup;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
 import io.github.thebusybiscuit.slimefun4.implementation.SlimefunItems;
 import me.mrCookieSlime.Slimefun.Objects.SlimefunItem.abstractItems.AGenerator;
 import me.mrCookieSlime.Slimefun.Objects.SlimefunItem.abstractItems.MachineFuel;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 
@@ -15,6 +17,11 @@ final class ReactionGenerator extends AGenerator {
         super(group, item, RecipeType.ENHANCED_CRAFTING_TABLE, recipe);
         setCapacity(ReactorBalance.REACTION_CAPACITY);
         setEnergyProduction(ReactorBalance.REACTION_OUTPUT);
+    }
+
+    @Override
+    public int getGeneratedOutput(Location location, ASlimefunDataContainer data) {
+        return GeneratorGuard.allows(this, location, data) ? super.getGeneratedOutput(location, data) : 0;
     }
 
     @Override

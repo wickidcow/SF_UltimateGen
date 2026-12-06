@@ -20,21 +20,12 @@ class ModularFuelGenerator extends FuelGenerator {
     }
 
     @Override
-    public int getGeneratedOutput(Location location, ASlimefunDataContainer data) {
-        if (!hasLiveStructure(location, data)) {
-            return 0;
-        }
-        return super.getGeneratedOutput(location, data);
+    protected int generateFromLiveBlock(Location location, ASlimefunDataContainer data) {
+        return hasStructure(location) ? super.generateFromLiveBlock(location, data) : 0;
     }
 
     final boolean hasLiveStructure(Location location, ASlimefunDataContainer data) {
-        if (data == null || !data.isDataLoaded() || data.isPendingRemove()
-                || !getId().equals(data.getSfId()) || !Slimefun.getSchedulerService().isOwnedByCurrentRegion(location)) {
-            return false;
-        }
-        var world = location.getWorld();
-        return world != null && world.isChunkLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4)
-                && StorageCacheUtils.getBlock(location) == data && hasStructure(location);
+        return GeneratorGuard.isLive(this, location, data) && hasStructure(location);
     }
 
     final boolean hasStructure(Location location) {
