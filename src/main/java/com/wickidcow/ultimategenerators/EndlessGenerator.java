@@ -1,6 +1,7 @@
 package com.wickidcow.ultimategenerators;
 
 import com.xzavier0722.mc.plugin.slimefun4.storage.controller.ASlimefunDataContainer;
+import com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils;
 import io.github.thebusybiscuit.slimefun4.api.items.ItemGroup;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
@@ -47,7 +48,7 @@ final class EndlessGenerator extends SlimefunItem implements EnergyNetProvider {
         }
         var world = location.getWorld();
         if (world == null || !world.isChunkLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4)
-                || !ITEM_ID.equals(data.getSfId())) {
+                || !ITEM_ID.equals(data.getSfId()) || StorageCacheUtils.getBlock(location) != data) {
             return 0;
         }
         var block = location.getBlock();

@@ -138,17 +138,17 @@ class PaperSmokeTest(unittest.TestCase):
         validate_log(healthy)
         with self.assertRaises(RuntimeError):
             validate_log(healthy, "first")
-        validate_log(healthy + "\nSFUG_FUEL_CHAIN first PASS\nSFUG_SOLAR_STORAGE first PASS\nSFUG_NETWORK_PROBE PASS\nSFUG_THERMAL_PROBE PASS\nSFUG_NATIVE_PROBE first PASS", "first")
+        validate_log(healthy + "\nSFUG_FUEL_CHAIN first PASS\nSFUG_SOLAR_STORAGE first PASS\nSFUG_EXPANDED_FUEL first PASS\nSFUG_NETWORK_PROBE PASS\nSFUG_THERMAL_PROBE PASS\nSFUG_NATIVE_PROBE first PASS", "first")
         with self.assertRaises(RuntimeError):
-            validate_log(healthy + "\nSFUG_FUEL_CHAIN first PASS\nSFUG_SOLAR_STORAGE first PASS\nSFUG_NETWORK_PROBE PASS\nSFUG_THERMAL_PROBE PASS\nSFUG_NATIVE_PROBE first PASS", "first", "purpur")
-        validate_log(healthy + "\nSFUG_PLATFORM_PROBE purpur PASS\nSFUG_FUEL_CHAIN first PASS\nSFUG_SOLAR_STORAGE first PASS\nSFUG_NETWORK_PROBE PASS\nSFUG_THERMAL_PROBE PASS\nSFUG_NATIVE_PROBE first PASS", "first", "purpur")
+            validate_log(healthy + "\nSFUG_FUEL_CHAIN first PASS\nSFUG_SOLAR_STORAGE first PASS\nSFUG_EXPANDED_FUEL first PASS\nSFUG_NETWORK_PROBE PASS\nSFUG_THERMAL_PROBE PASS\nSFUG_NATIVE_PROBE first PASS", "first", "purpur")
+        validate_log(healthy + "\nSFUG_PLATFORM_PROBE purpur PASS\nSFUG_FUEL_CHAIN first PASS\nSFUG_SOLAR_STORAGE first PASS\nSFUG_EXPANDED_FUEL first PASS\nSFUG_NETWORK_PROBE PASS\nSFUG_THERMAL_PROBE PASS\nSFUG_NATIVE_PROBE first PASS", "first", "purpur")
         with self.assertRaises(RuntimeError):
-            validate_log(healthy + "\nSFUG_FUEL_CHAIN first PASS\nSFUG_SOLAR_STORAGE first PASS\nSFUG_NETWORK_PROBE PASS\nSFUG_THERMAL_PROBE PASS\nSFUG_NATIVE_PROBE first PASS\nSFUG_NATIVE_PROBE first FAIL", "first")
+            validate_log(healthy + "\nSFUG_FUEL_CHAIN first PASS\nSFUG_SOLAR_STORAGE first PASS\nSFUG_EXPANDED_FUEL first PASS\nSFUG_NETWORK_PROBE PASS\nSFUG_THERMAL_PROBE PASS\nSFUG_NATIVE_PROBE first PASS\nSFUG_NATIVE_PROBE first FAIL", "first")
         folia = healthy + "\nSFUG_PLATFORM_PROBE folia PASS\nSFUG_NATIVE_PROBE first PASS"
         with self.assertRaises(RuntimeError):
             validate_log(folia, "first", "folia")
         folia_markers = "\n".join(f"SFUG_FOLIA_{category} first {island} PASS"
-                                  for category in ("REGION", "NETWORK", "RAINBOW", "THERMAL_PAUSED", "FUEL_CHAIN", "SOLAR_STORAGE")
+                                  for category in ("REGION", "NETWORK", "RAINBOW", "THERMAL_PAUSED", "FUEL_CHAIN", "SOLAR_STORAGE", "EXPANDED_FUEL")
                                   for island in ("west", "east"))
         validate_log(folia + "\n" + folia_markers, "first", "folia")
         with self.assertRaises(RuntimeError):

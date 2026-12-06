@@ -91,6 +91,8 @@ final class FoliaRegionProbe {
                             Location origin = fixtureOrigin(anchor);
                             RuntimeProbe.verifyEnergyNetwork(origin);
                             FuelChainProbe.run(origin);
+                            ExpandedFuelProbe.run(origin);
+                            plugin.getLogger().info("SFUG_FOLIA_EXPANDED_FUEL first " + label + " PASS");
                             SolarStorageProbe.seed(origin);
                             plugin.getLogger().info("SFUG_FOLIA_FUEL_CHAIN first " + label + " PASS");
                             driveCargo(anchor, otherCx, label, RuntimeProbe.prepareCargo(origin), 0, false);
@@ -175,6 +177,9 @@ final class FoliaRegionProbe {
                 "Incomplete region-owned module consumed fuel");
         place(at(anchor, 0, -1), BASE);
         place(at(anchor, 0, -2), STABILIZER);
+        SlimefunBlockData unrelatedEnder = place(anchor.clone().add(4, 12, 0), ENDER);
+        check(ender.getGeneratedOutputLong(anchor, (ASlimefunDataContainer) unrelatedEnder) == 0
+                && amount(enderMenu, 19) == 1, "Owned Ender accepted another block's data");
         // Explicit negative control: no world read is allowed for the non-owned target.
         Location remote = new Location(anchor.getWorld(), (otherCx << 4) + 8, 72, (otherCx << 4) + 8);
         check(ender.getGeneratedOutputLong(remote, (ASlimefunDataContainer) enderData) == 0 && amount(enderMenu, 19) == 1,
@@ -265,6 +270,9 @@ final class FoliaRegionProbe {
             }
         }
         check(modules == 122, "Owned Rainbow enclosure was incomplete");
+        SlimefunBlockData unrelatedRainbow = place(core.clone().add(0, 8, 4), RAINBOW);
+        check(generator.getGeneratedOutputLong(core, (ASlimefunDataContainer) unrelatedRainbow) == 0
+                && amount(menu, 19) == 2, "Owned Rainbow accepted another block's data");
         Location remote = new Location(anchor.getWorld(), (otherCx << 4) + 8, core.getBlockY(), (otherCx << 4) + 8);
         check(!Bukkit.isOwnedByCurrentRegion(remote)
                 && generator.getGeneratedOutputLong(remote, nativeData) == 0
@@ -371,7 +379,7 @@ final class FoliaRegionProbe {
             SlimefunBlockData rainbowData = StorageCacheUtils.getBlock(rainbowAt(anchor));
             SlimefunBlockData thermal = StorageCacheUtils.getBlock(thermalAt(anchor));
             SlimefunBlockData thermalPort = StorageCacheUtils.getBlock(thermalAt(anchor).add(0, 3, 0));
-            if (!SolarStorageProbe.ready(origin) || !FuelChainProbe.ready(origin) || !ready(networkStorage) || !ready(networkGlass) || !ready(networkConsumer)
+            if (!ExpandedFuelProbe.ready(origin) || !SolarStorageProbe.ready(origin) || !FuelChainProbe.ready(origin) || !ready(networkStorage) || !ready(networkGlass) || !ready(networkConsumer)
                     || !ready(networkGenerator) || !ready(cargoSource) || !ready(cargoDestination)
                     || !ready(rainbowData) || !ready(thermal) || !ready(thermalPort) || !ready(phiData) || !ready(lavaData) || !ready(extractorData) || !ready(enderData)
                     || StorageCacheUtils.getBlock(at(anchor, 0, -1)) == null
@@ -396,6 +404,8 @@ final class FoliaRegionProbe {
             plugin.getLogger().info("SFUG_FOLIA_THERMAL_PAUSED restart " + label + " PASS");
             verifyRainbowInventory(menu(rainbowData));
             FuelChainProbe.verifyPersisted(origin);
+            ExpandedFuelProbe.verifyPersisted(origin);
+            plugin.getLogger().info("SFUG_FOLIA_EXPANDED_FUEL restart " + label + " PASS");
             SolarStorageProbe.verify(origin, false,
                     new Location(anchor.getWorld(), (otherCx << 4) + 8, 295, (otherCx << 4) + 8));
             plugin.getLogger().info("SFUG_FOLIA_SOLAR_STORAGE restart " + label + " PASS");

@@ -33,6 +33,7 @@ final class RainbowFuelGenerator extends FuelGenerator {
         if (world == null || !RainbowStructure.fitsSingleChunk(x, z)
                 || y - 2 < world.getMinHeight() || y + 2 >= world.getMaxHeight()
                 || !world.isChunkLoaded(x >> 4, z >> 4)
+                || StorageCacheUtils.getBlock(location) != data
                 || location.getBlock().getType() != getItem().getType()
                 || location.getBlock().isBlockPowered()) {
             return 0;

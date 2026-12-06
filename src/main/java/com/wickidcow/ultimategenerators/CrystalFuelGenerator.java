@@ -19,15 +19,14 @@ final class CrystalFuelGenerator extends ModularFuelGenerator {
     }
 
     CrystalBinding.Result bindCrystal(Location location, ASlimefunDataContainer data, EnderCrystal crystal) {
-        if (data == null || !data.isDataLoaded() || data.isPendingRemove()
-                || !getId().equals(data.getSfId()) || !hasStructure(location)) {
+        if (!hasLiveStructure(location, data)) {
             return CrystalBinding.Result.INVALID;
         }
         return binding.bind(location, data, crystal);
     }
 
     boolean hasActiveCrystal(Location location, ASlimefunDataContainer data) {
-        return hasStructure(location) && binding.isActive(location, data);
+        return hasLiveStructure(location, data) && binding.isActive(location, data);
     }
 
     @Override

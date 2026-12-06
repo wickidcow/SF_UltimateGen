@@ -224,7 +224,7 @@ def validate_log(log, phase=None, software=None):
     if phase is not None and f"SFUG_NATIVE_PROBE {phase} PASS" not in log:
         raise RuntimeError("Missing native gameplay result: " + phase)
     if phase is not None and software != "folia":
-        for category in ("FUEL_CHAIN", "SOLAR_STORAGE"):
+        for category in ("FUEL_CHAIN", "SOLAR_STORAGE", "EXPANDED_FUEL"):
             if f"SFUG_{category} {phase} PASS" not in log:
                 raise RuntimeError(f"Missing native result: {category}/{phase}")
     if phase == "first" and software != "folia":
@@ -235,7 +235,7 @@ def validate_log(log, phase=None, software=None):
         raise RuntimeError("Missing expected runtime platform result: " + software)
     if phase is not None and software == "folia":
         for island in ("west", "east"):
-            for category in ("REGION", "NETWORK", "RAINBOW", "THERMAL_PAUSED", "FUEL_CHAIN", "SOLAR_STORAGE"):
+            for category in ("REGION", "NETWORK", "RAINBOW", "THERMAL_PAUSED", "FUEL_CHAIN", "SOLAR_STORAGE", "EXPANDED_FUEL"):
                 if f"SFUG_FOLIA_{category} {phase} {island} PASS" not in log:
                     raise RuntimeError(f"Missing independent region result: {category}/{island}")
     forbidden = (

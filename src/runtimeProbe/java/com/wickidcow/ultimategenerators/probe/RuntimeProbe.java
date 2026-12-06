@@ -95,6 +95,8 @@ public final class RuntimeProbe extends JavaPlugin {
                 exercise(world);
                 verifyEnergyNetwork(networkOrigin(world));
                 FuelChainProbe.run(networkOrigin(world));
+                ExpandedFuelProbe.run(networkOrigin(world));
+                getLogger().info("SFUG_EXPANDED_FUEL first PASS");
                 SolarStorageProbe.seed(networkOrigin(world));
                 getLogger().info("SFUG_FUEL_CHAIN first PASS");
                 verifyThermalReactor(world);
@@ -202,6 +204,9 @@ public final class RuntimeProbe extends JavaPlugin {
         Location base = at(world, 6, 71);
         place(base, BASE);
         place(at(world, 6, 70), STABILIZER);
+        SlimefunBlockData unrelatedEnder = place(ender.clone().add(0, 20, 0), ENDER);
+        check(output(modular, ender, unrelatedEnder) == 0 && amount(enderMenu, 19) == 1,
+                "Ender generator accepted another block's data");
         check(output(modular, ender, enderData) == 0 && amount(enderMenu, 19) == 0,
                 "Valid column did not start exactly one rune");
         check(output(modular, ender, enderData) == 256, "Valid module generation mismatch");
@@ -345,6 +350,9 @@ public final class RuntimeProbe extends JavaPlugin {
             }
         }
         check(glassCount == 122, "Rainbow fixture must use 122 modules");
+        SlimefunBlockData unrelatedRainbow = place(core.clone().add(0, 20, 0), rainbowId);
+        check(output(provider, core, unrelatedRainbow) == 0 && amount(menu, 19) == 1,
+                "Rainbow accepted another block's data");
         world.setStorm(false);
         world.setThundering(false);
         check(output(provider, core, data) == 0 && amount(menu, 19) == 0,
@@ -416,7 +424,7 @@ public final class RuntimeProbe extends JavaPlugin {
             SlimefunBlockData cargoDestination = StorageCacheUtils.getBlock(netAt(world, 10, 100, 8));
             SlimefunBlockData thermalData = StorageCacheUtils.getBlock(netAt(world, 8, 120, 8));
             SlimefunBlockData thermalPort = StorageCacheUtils.getBlock(netAt(world, 8, 123, 8));
-            if (!SolarStorageProbe.ready(networkOrigin(world)) || !FuelChainProbe.ready(networkOrigin(world)) || !ready(networkStorage) || !ready(networkGlass) || !ready(networkConsumer)
+            if (!ExpandedFuelProbe.ready(networkOrigin(world)) || !SolarStorageProbe.ready(networkOrigin(world)) || !FuelChainProbe.ready(networkOrigin(world)) || !ready(networkStorage) || !ready(networkGlass) || !ready(networkConsumer)
                     || !ready(networkGenerator) || !ready(cargoSource) || !ready(cargoDestination)
                     || !ready(thermalData) || !ready(thermalPort)
                     || !ready(storageData) || !ready(dragonData) || !ready(extractorData) || !ready(lavaData)
@@ -464,6 +472,8 @@ public final class RuntimeProbe extends JavaPlugin {
             check(amount(menu(thermalData), 19) + amount(menu(thermalPort), 19) == 1,
                     "Thermal fuel balance changed after restart");
             FuelChainProbe.verifyPersisted(networkOrigin(world));
+            ExpandedFuelProbe.verifyPersisted(networkOrigin(world));
+            getLogger().info("SFUG_EXPANDED_FUEL restart PASS");
             SolarStorageProbe.verify(networkOrigin(world), true, null);
             getLogger().info("SFUG_SOLAR_STORAGE restart PASS");
             getLogger().info("SFUG_FUEL_CHAIN restart PASS");
