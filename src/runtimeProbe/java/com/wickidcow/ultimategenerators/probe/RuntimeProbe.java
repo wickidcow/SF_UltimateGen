@@ -105,6 +105,8 @@ public final class RuntimeProbe extends JavaPlugin {
                 SolarStorageProbe.seed(networkOrigin(world));
                 RefineryRestartProbe.seed(networkOrigin(world));
                 IdleFuelProbe.seed(networkOrigin(world));
+                ReplacementProbe.run(networkOrigin(world));
+                getLogger().info("SFUG_REPLACEMENT first PASS");
                 getLogger().info("SFUG_IDLE_FUEL first PASS");
                 getLogger().info("SFUG_REFINERY_RESTART first PASS");
                 getLogger().info("SFUG_FUEL_CHAIN first PASS");
@@ -439,7 +441,7 @@ public final class RuntimeProbe extends JavaPlugin {
             SlimefunBlockData cargoDestination = StorageCacheUtils.getBlock(netAt(world, 10, 100, 8));
             SlimefunBlockData thermalData = StorageCacheUtils.getBlock(netAt(world, 8, 120, 8));
             SlimefunBlockData thermalPort = StorageCacheUtils.getBlock(netAt(world, 8, 123, 8));
-            if (!ExpandedCargoProbe.ready(networkOrigin(world)) || !IdleFuelProbe.ready(networkOrigin(world)) || !RefineryRestartProbe.ready(networkOrigin(world))
+            if (!ReplacementProbe.ready(networkOrigin(world)) || !ExpandedCargoProbe.ready(networkOrigin(world)) || !IdleFuelProbe.ready(networkOrigin(world)) || !RefineryRestartProbe.ready(networkOrigin(world))
                     || !ModularCycleProbe.ready(ender, new Location(world, 4104, 88, 4104))
                     || !ExpandedFuelProbe.ready(networkOrigin(world)) || !SolarStorageProbe.ready(networkOrigin(world)) || !FuelChainProbe.ready(networkOrigin(world)) || !ready(networkStorage) || !ready(networkGlass) || !ready(networkConsumer)
                     || !ready(networkGenerator) || !ready(cargoSource) || !ready(cargoDestination)
@@ -495,6 +497,8 @@ public final class RuntimeProbe extends JavaPlugin {
             getLogger().info("SFUG_REFINERY_RESTART restart PASS");
             ExpandedFuelProbe.verifyPersisted(networkOrigin(world));
             ExpandedCargoProbe.verifyPersisted(networkOrigin(world));
+            ReplacementProbe.verifyPersisted(networkOrigin(world));
+            getLogger().info("SFUG_REPLACEMENT restart PASS");
             getLogger().info("SFUG_EXPANDED_CARGO restart PASS");
             getLogger().info("SFUG_EXPANDED_FUEL restart PASS");
             ModularCycleProbe.verifyPersisted(ender, new Location(world, 4104, 88, 4104));
