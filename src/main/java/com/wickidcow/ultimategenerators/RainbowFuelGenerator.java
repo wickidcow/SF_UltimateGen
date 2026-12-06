@@ -35,7 +35,9 @@ final class RainbowFuelGenerator extends FuelGenerator {
                 || !world.isChunkLoaded(x >> 4, z >> 4)
                 || StorageCacheUtils.getBlock(location) != data
                 || location.getBlock().getType() != getItem().getType()
-                || location.getBlock().isBlockPowered()) {
+                // Neighbor signal includes weak power (e.g. a redstone block in the shaft).
+                // Direct strong-power-only checks miss that ordinary redstone control.
+                || location.getBlock().isBlockIndirectlyPowered()) {
             return 0;
         }
         var operation = getMachineProcessor().getOperation(location);

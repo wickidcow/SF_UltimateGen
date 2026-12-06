@@ -619,7 +619,7 @@ public final class RuntimeProbe extends JavaPlugin {
         getLogger().info("SFUG_THERMAL_PROBE PASS: all 2400 native ticks, 48 coolant cells, exact energy and output conservation");
         SolarStorageProbe.verify(networkOrigin(world), true, null);
         getLogger().info("SFUG_SOLAR_STORAGE first PASS");
-        ModularCycleProbe.start(this, at(world, 6, 72), new Location(world, 4104, 88, 4104), () -> {
+        ModularCycleProbe.start(this, at(world, 6, 72), new Location(world, 4104, 88, 4104), 0L, () -> {
             getLogger().info("SFUG_MODULAR_CYCLE first PASS");
             beginCargo(world);
         }, failure -> fail("first", failure));

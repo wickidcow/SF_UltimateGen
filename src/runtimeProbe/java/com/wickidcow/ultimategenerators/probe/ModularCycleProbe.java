@@ -41,6 +41,7 @@ final class ModularCycleProbe {
     private final boolean folia;
     private long enderEnergy;
     private long rainbowEnergy;
+    private long expectedRainbowEnergy;
     private int enderTicks;
     private int rainbowTicks;
 
@@ -48,6 +49,7 @@ final class ModularCycleProbe {
                            BlockMenu menu, FuelOperation operation, String fuel, String product) {}
 
     private ModularCycleProbe(JavaPlugin plugin, Location ender, Location rainbow,
+                              long foliaInitialRainbowOutput,
                               Runnable complete, Consumer<Throwable> failure) {
         this.plugin = plugin;
         this.ender = ender;
@@ -65,15 +67,19 @@ final class ModularCycleProbe {
         enderTicks = enderMachine.operation().getProgress();
         rainbowTicks = rainbowMachine.operation().getProgress();
         enderEnergy = folia ? 1024L : 2560L;
-        // Folia weather is observed locally; the earlier fixture checks the first tick.
-        // Do not assume an immutable world weather state for the first Folia tick.
-        rainbowEnergy = folia ? 0L : 2688L;
+        // Retain the actual previously asserted initial Folia weather output.
+        // Paper's three prefix ticks are explicitly asserted as 768, 1152 and 768 J.
+        check(!folia || foliaInitialRainbowOutput == 768L || foliaInitialRainbowOutput == 1152L,
+                "Missing independently verified initial Rainbow output");
+        rainbowEnergy = folia ? foliaInitialRainbowOutput : 2688L;
+        expectedRainbowEnergy = rainbowEnergy;
     }
 
     static void start(JavaPlugin plugin, Location ender, Location rainbow,
-                      Runnable complete, Consumer<Throwable> failure) {
+                      long foliaInitialRainbowOutput, Runnable complete, Consumer<Throwable> failure) {
         try {
-            ModularCycleProbe fixture = new ModularCycleProbe(plugin, ender, rainbow, complete, failure);
+            ModularCycleProbe fixture = new ModularCycleProbe(plugin, ender, rainbow,
+                    foliaInitialRainbowOutput, complete, failure);
             fixture.prepare();
             fixture.schedule();
         } catch (Throwable error) {
@@ -110,9 +116,12 @@ final class ModularCycleProbe {
         int before = rainbowMachine.operation().getProgress();
         Location power = rainbow.clone().add(0, 1, 0);
         check(power.getBlock().getType().isAir(), "Rainbow power fixture shaft is occupied");
+        check(!rainbow.getBlock().isBlockIndirectlyPowered(),
+                "Rainbow baseline unexpectedly has a neighbor signal");
         power.getBlock().setType(Material.REDSTONE_BLOCK, false);
         try {
-            check(rainbow.getBlock().isBlockPowered(), "Native redstone did not reach Rainbow core");
+            check(rainbow.getBlock().isBlockIndirectlyPowered(),
+                    "Native neighboring redstone signal did not reach Rainbow core");
             for (int i = 0; i < 5; i++) {
                 check(output(rainbowMachine) == 0 && rainbowMachine.operation().getProgress() == before,
                         "Powered Rainbow reactor advanced fuel");
@@ -120,6 +129,8 @@ final class ModularCycleProbe {
         } finally {
             power.getBlock().setType(Material.AIR, false);
         }
+        check(!rainbow.getBlock().isBlockIndirectlyPowered(),
+                "Rainbow remained powered after removing the test signal");
     }
 
     private void schedule() {
@@ -152,6 +163,7 @@ final class ModularCycleProbe {
                 long value = output(rainbowMachine);
                 check(value == expected, "Rainbow fuel tick generated incorrect weather-dependent energy");
                 rainbowEnergy += value;
+                expectedRainbowEnergy += expected;
                 rainbowTicks++;
                 check(rainbowMachine.operation().getProgress() == rainbowTicks,
                         "Rainbow native fuel progression mismatch");
@@ -164,18 +176,16 @@ final class ModularCycleProbe {
                     "A complete native modular fuel cycle was not executed");
             long expectedEnder = folia ? 614_400L : 612_864L;
             check(enderEnergy == expectedEnder, "Complete Ender energy conservation mismatch");
-            // Paper prefix is three known outputs. Folia's first output was
-            // separately asserted; compare all remaining ticks against the native weather.
-            long rainbowVerifiedTicks = folia ? FUEL_TICKS - 1L : FUEL_TICKS;
-            check(rainbowEnergy >= 768L * rainbowVerifiedTicks
-                    && rainbowEnergy <= 1152L * rainbowVerifiedTicks,
-                    "Rainbow cycle energy outside its verified range");
+            check(rainbowEnergy == expectedRainbowEnergy
+                    && rainbowEnergy >= 768L * FUEL_TICKS
+                    && rainbowEnergy <= 1152L * FUEL_TICKS,
+                    "Complete Rainbow cycle energy conservation mismatch");
             finish(enderMachine);
             finish(rainbowMachine);
             verifyPersisted(ender, rainbow);
             plugin.getLogger().info("Modular native fuel cycles: Ender " + enderTicks + " ticks, " + enderEnergy
                     + " J; Rainbow " + rainbowTicks + " ticks, " + rainbowEnergy
-                    + " J" + (folia ? " plus separately verified initial weather tick" : ""));
+                    + " J");
             complete.run();
         } catch (Throwable error) {
             failure.accept(error);

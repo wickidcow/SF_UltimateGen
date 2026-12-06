@@ -86,7 +86,7 @@ final class FoliaRegionProbe {
                         Slimefun.getDatabaseManager().getBlockDataController().getChunkData(chunk);
                         if ("first".equals(phase)) {
                             exercise(anchor, otherCx);
-                            verifyRainbow(anchor, otherCx, label);
+                            long initialRainbowOutput = verifyRainbow(anchor, otherCx, label);
                             seedPausedThermal(anchor, label);
                             Location origin = fixtureOrigin(anchor);
                             RuntimeProbe.verifyEnergyNetwork(origin);
@@ -95,7 +95,7 @@ final class FoliaRegionProbe {
                             plugin.getLogger().info("SFUG_FOLIA_EXPANDED_FUEL first " + label + " PASS");
                             SolarStorageProbe.seed(origin);
                             plugin.getLogger().info("SFUG_FOLIA_FUEL_CHAIN first " + label + " PASS");
-                            ModularCycleProbe.start(plugin, anchor, rainbowAt(anchor), () -> {
+                            ModularCycleProbe.start(plugin, anchor, rainbowAt(anchor), initialRainbowOutput, () -> {
                                 verifyRainbowInventory(menu(StorageCacheUtils.getBlock(rainbowAt(anchor))));
                                 plugin.getLogger().info("SFUG_FOLIA_RAINBOW first " + label + " PASS");
                                 plugin.getLogger().info("SFUG_FOLIA_MODULAR_CYCLE first " + label + " PASS");
@@ -253,7 +253,7 @@ final class FoliaRegionProbe {
         return anchor.clone().add(0, 24, 0);
     }
 
-    private void verifyRainbow(Location anchor, int otherCx, String label) {
+    private long verifyRainbow(Location anchor, int otherCx, String label) {
         Location core = rainbowAt(anchor);
         SlimefunBlockData data = place(core, RAINBOW);
         ASlimefunDataContainer nativeData = data;
@@ -299,6 +299,7 @@ final class FoliaRegionProbe {
         generator.setCharge(core, 0L, nativeData);
         // Finish every remaining native fuel tick in the shared bounded owner fixture.
         // Do not edit the native operation's progress.
+        return expectedOutput;
     }
 
     private static void verifyRainbowInventory(BlockMenu menu) {
