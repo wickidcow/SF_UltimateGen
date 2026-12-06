@@ -12,7 +12,7 @@ import time
 import urllib.request
 import zipfile
 
-USER_AGENT = "UltimateGenerators-CI/0.1 (https://github.com/wickidcow/SF_UltimateGen)"
+USER_AGENT = "UltimateGenerators-CI/3.0 (https://github.com/wickidcow/SF_UltimateGen)"
 CORE_SHA256 = "1be90c31dd69f42c3508e81b5575d38c57cdc12a9aa03923cf4d6774d1dc5f73"
 FOLIA_PIN = 3
 FOLIA_SHA256 = "0c4cc7dd82c40bd1effa8a9c4cacfad55d41b7dc38377900957c961c2952c022"
@@ -228,7 +228,7 @@ def boot(directory, label, software):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--minecraft", required=True, choices=("1.21.11", "26.3"))
+    parser.add_argument("--minecraft", required=True, choices=("1.21.11", "26.2", "26.3"))
     parser.add_argument("--software", choices=("paper", "purpur", "folia"), default="paper")
     parser.add_argument("--server-build", "--paper-build", dest="server_build", type=int)
     parser.add_argument("--core", type=pathlib.Path, required=True)
@@ -263,7 +263,8 @@ def main():
         "pause-when-empty-seconds=-1\nenable-query=false\nenable-rcon=false\n", encoding="utf-8")
     downloader = {"paper": download_paper, "purpur": download_purpur, "folia": download_folia}[args.software]
     receipt = downloader(directory, args.minecraft, args.server_build)
-    receipt.update(core_sha256=digest(args.core), addon_sha256=digest(args.addon),
+    receipt.update(distribution_name=args.addon.name,
+                   core_sha256=digest(args.core), addon_sha256=digest(args.addon),
                    probe_sha256=digest(args.probe), installed_addon_sha256=installed_sha,
                    test_only_folia_descriptor=args.software == "folia")
     (directory / "runtime-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")

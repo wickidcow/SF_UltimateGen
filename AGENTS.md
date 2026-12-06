@@ -13,3 +13,10 @@
 ## Engineering and release
 
 Use the modern Slimefun Legacy API, Java 25 build toolchain and Java 21 bytecode. Prefer native machine and energy facilities over separate ticking loops. Keep all recipes and fuel identities stable after publication. Verify both compile lanes, runtime behavior and migration before claiming compatibility or admitting this addon to the official bundle. Do not advertise Folia or Leaf without explicit runtime evidence.
+
+## Universal distribution contract — owner directive
+
+- Maintain one 3.0.X version in `gradle.properties`. The only distributable filename is exactly `SF_UltimateGenerator3.0.X.jar`, with X replaced by the patch number. Do not add Minecraft, Paper, Purpur, Folia, Leaf or SNAPSHOT suffixes, and do not wrap the distribution JAR in a ZIP.
+- Build the distribution once against the supported 1.21.11 API baseline, with Java 21 bytecode. Use separate compile-only modern API verification and checksum-verified runtime lanes consuming the identical artifact. Never publish the modern compile check or a Folia test-only descriptor copy as a second distribution.
+- Target one JAR for 1.21.11 through 26.3+ wherever the matching Legacy core and server are validated. Follow the core's version-specific support boundaries; future releases and 26.1.2 advisory runtime are not automatically certified.
+- Increment the patch version for each distinct public release; never replace published release assets. Internal test-probe/log artifacts are not distributable addons.

@@ -6,7 +6,14 @@ plugins {
 }
 
 group = "com.wickidcow"
-version = "0.1.0-SNAPSHOT"
+version = providers.gradleProperty("projectVersion").get()
+require(Regex("3\\.0\\.[0-9]+").matches(version.toString())) {
+    "Expected UltimateGenerators 3.0.X release version"
+}
+
+tasks.jar {
+    archiveFileName.set("SF_UltimateGenerator${project.version}.jar")
+}
 
 java {
     toolchain.languageVersion.set(JavaLanguageVersion.of(25))

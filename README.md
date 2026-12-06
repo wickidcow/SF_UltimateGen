@@ -63,12 +63,15 @@ The native Slimefun Guide organizes the equipment into Components and Fuels, Pro
 
 ## 📦 Download and requirements
 
+The owner-requested release series is 3.0.X, beginning with 3.0.0. Every build has exactly one distributable addon JAR: `SF_UltimateGenerator3.0.X.jar` with the patch number substituted. There are no Minecraft-version or platform suffixes. All native runtime lanes download and verify the same artifact; the newer API compile check does not publish another JAR. The compatibility target is 1.21.11 through 26.3+, subject to the matching Slimefun Legacy core's supported runtime and version-specific test evidence. A future Minecraft release is not automatically certified.
+
 | Requirement | Development target |
 | --- | --- |
 | **Required plugin** | [Slimefun Legacy](https://github.com/wickidcow/Slimefun-Legacy), development baseline v4.1.83 |
-| **Server API** | Paper 1.21.11 and 26.3 compilation lanes |
+| **Server API** | One 1.21.11-baseline JAR for the 1.21.11–26.3+ target; modern 26.3 compile check |
 | **Java runtime** | Java 21 for the 1.21.11 line; Java 25 for modern 26.x targets |
 | **Build toolchain** | Java 25, Gradle 9.9.2, Java 21 addon bytecode |
+| **Distribution** | `SF_UltimateGenerator3.0.0.jar` (one raw JAR per version) |
 | **Additional libraries** | No separate GuizhanLibPlugin, Kotlin or CS-CoreLib dependency |
 | **Client** | Standard Minecraft Java client; no client-side mod required |
 
@@ -101,7 +104,8 @@ Item identity must remain independent of presentation. Language fixes must not c
 
 | Server software | Status |
 | --- | --- |
-| Paper 1.21.11 / 26.3 | ✅ Two native startup/restart cycles passed; deeper gameplay validation in progress |
+| Paper 1.21.11 / 26.3 | ✅ Previous native gameplay/network/Doctor tests passed; single-artifact retest pending |
+| Paper 26.2 | 🧪 Intermediate-version runtime lane added |
 | Purpur 26.3 build 2646 | ✅ Native gameplay/restart tests passed |
 | Folia 26.3 build 3 | 🧪 Separate test-only region fixture; public artifact does not declare support |
 | Leaf | ⚠️ Planned compatibility evaluation |
@@ -259,7 +263,7 @@ echo '1be90c31dd69f42c3508e81b5575d38c57cdc12a9aa03923cf4d6774d1dc5f73  .deps/Sl
 gradle clean build
 ```
 
-Use `-PpaperApiVersion=26.3.build.273-stable` for the newer API compilation lane. The 26.3 API build is pinned; the 1.21.11 coordinate remains a snapshot, so compile evidence must record the resolved version, and a production release needs an exact tested server/core pair. The CI artifact is a standalone addon jar, not a shaded copy of Slimefun. A separate native smoke stage boots the pinned published core and exact addon jar twice in an isolated disposable server, checks registration and clean process exit, and preserves the exact server build and SHA-256 receipts plus both logs. The 38-item revision passed both native startup/restart gates in [run 47522308204](https://github.com/wickidcow/SF_UltimateGen/actions/runs/47522308204). The next CI-only probe exercises the registered provider and ticker methods in a disposable world: Dragon Breath fuel/bottle conservation, full buffer and blocked output handling, biomass refining and canonical output, physical module changes, creative default-off behavior, and long charge/completed inventory persistence across restart. The probe is built as a separate test plugin and is never shipped in the addon JAR. Player placement, guide clicks, actual energy-network/cargo transfer, in-flight persistence and historical migration require separate validation. These new gameplay checks are not claimed as passing until the exact-revision run reports success.
+Use `-PpaperApiVersion=26.3.build.273-stable` for the newer API compilation lane. The 26.3 API build is pinned; the 1.21.11 coordinate remains a snapshot, so compile evidence must record the resolved version, and a production release needs an exact tested server/core pair. The CI distribution is built once against the 1.21.11 API as `build/libs/SF_UltimateGenerator3.0.X.jar`, using the version in `gradle.properties`. The separate 26.3 source compile check does not publish a JAR. Every native runtime job downloads the same raw artifact and checks its SHA-256 and source commit; the experimental Folia install copy is descriptor-only and never published. The artifact is not a shaded copy of Slimefun. A separate native smoke stage boots the pinned published core and exact addon jar twice in an isolated disposable server, checks registration and clean process exit, and preserves the exact server build and SHA-256 receipts plus both logs. The 38-item revision passed both native startup/restart gates in [run 47522308204](https://github.com/wickidcow/SF_UltimateGen/actions/runs/47522308204). The next CI-only probe exercises the registered provider and ticker methods in a disposable world: Dragon Breath fuel/bottle conservation, full buffer and blocked output handling, biomass refining and canonical output, physical module changes, creative default-off behavior, and long charge/completed inventory persistence across restart. The probe is built as a separate test plugin and is never shipped in the addon JAR. Player placement, guide clicks, actual energy-network/cargo transfer, in-flight persistence and historical migration require separate validation. These new gameplay checks are not claimed as passing until the exact-revision run reports success.
 
 ## Next milestones
 
