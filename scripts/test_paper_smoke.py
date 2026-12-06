@@ -1,5 +1,8 @@
 import unittest
-from paper_smoke import choose_build, validate_log, purpur_checksum, EXPECTED_REGISTRATION
+import pathlib
+import tempfile
+import zipfile
+from paper_smoke import choose_build, validate_log, purpur_checksum, prepare_folia_fixture, EXPECTED_REGISTRATION
 
 
 class PaperSmokeTest(unittest.TestCase):
@@ -22,6 +25,21 @@ class PaperSmokeTest(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 purpur_checksum(bad, "26.3", 2646)
 
+    def test_folia_fixture_changes_only_descriptor(self):
+        with tempfile.TemporaryDirectory() as work:
+            source = pathlib.Path(work) / "source.jar"
+            target = pathlib.Path(work) / "fixture.jar"
+            with zipfile.ZipFile(source, "w") as jar:
+                jar.writestr("plugin.yml", b"name: UltimateGenerators\n")
+                jar.writestr("addon.class", b"test-payload")
+            prepare_folia_fixture(source, target)
+            with zipfile.ZipFile(source) as original, zipfile.ZipFile(target) as fixture:
+                self.assertNotIn(b"folia-supported", original.read("plugin.yml"))
+                self.assertEqual(b"name: UltimateGenerators\nfolia-supported: true\n", fixture.read("plugin.yml"))
+                self.assertEqual(original.read("addon.class"), fixture.read("addon.class"))
+            with self.assertRaises(RuntimeError):
+                prepare_folia_fixture(target, pathlib.Path(work) / "invalid.jar")
+
     def test_incomplete_or_failed_registration_is_rejected(self):
         healthy = "\n".join(("Done (", "Enabling Slimefun v4.1.83",
                              "Enabling UltimateGenerators v0.1", EXPECTED_REGISTRATION,
@@ -36,6 +54,10 @@ class PaperSmokeTest(unittest.TestCase):
         validate_log(healthy + "\nSFUG_PLATFORM_PROBE purpur PASS\nSFUG_NETWORK_PROBE PASS\nSFUG_NATIVE_PROBE first PASS", "first", "purpur")
         with self.assertRaises(RuntimeError):
             validate_log(healthy + "\nSFUG_NETWORK_PROBE PASS\nSFUG_NATIVE_PROBE first PASS\nSFUG_NATIVE_PROBE first FAIL", "first")
+        folia = healthy + "\nSFUG_PLATFORM_PROBE folia PASS\nSFUG_NATIVE_PROBE first PASS"
+        with self.assertRaises(RuntimeError):
+            validate_log(folia, "first", "folia")
+        validate_log(folia + "\nSFUG_FOLIA_REGION first west PASS\nSFUG_FOLIA_REGION first east PASS", "first", "folia")
         with self.assertRaises(RuntimeError):
             validate_log(healthy.replace("48/48 registered", "47/48 registered"))
         with self.assertRaises(RuntimeError):

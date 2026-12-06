@@ -13,6 +13,9 @@ import zipfile
 
 USER_AGENT = "UltimateGenerators-CI/0.1 (https://github.com/wickidcow/SF_UltimateGen)"
 CORE_SHA256 = "1be90c31dd69f42c3508e81b5575d38c57cdc12a9aa03923cf4d6774d1dc5f73"
+FOLIA_PIN = 3
+FOLIA_SHA256 = "0c4cc7dd82c40bd1effa8a9c4cacfad55d41b7dc38377900957c961c2952c022"
+FOLIA_URL = f"https://fill-data.papermc.io/v1/objects/{FOLIA_SHA256}/folia-26.3-3.jar"
 EXPECTED_REGISTRATION = "Catalogue registration: 48/48 registered; 48/48 enabled"
 
 
@@ -99,6 +102,44 @@ def download_purpur(directory, version, pin):
             "channel": "pinned-experimental"}
 
 
+def download_folia(directory, version, pin):
+    if version != "26.3" or pin != FOLIA_PIN:
+        raise RuntimeError("Folia requires the reviewed 26.3 build 3 pin")
+    target = directory / "paper.jar"
+    with fetch(FOLIA_URL) as source, target.open("wb") as output:
+        shutil.copyfileobj(source, output)
+    if digest(target) != FOLIA_SHA256 or not zipfile.is_zipfile(target):
+        raise RuntimeError("Pinned Folia SHA-256 or JAR validation failed")
+    return {"software": "folia", "minecraft": version, "server_build": pin,
+            "server_sha256": FOLIA_SHA256, "server_url": FOLIA_URL,
+            "upstream_checksum_algorithm": "sha256", "upstream_checksum": FOLIA_SHA256,
+            "channel": "pinned-experimental"}
+
+
+def prepare_folia_fixture(source, target):
+    # Modify only an isolated install copy, never the distributable artifact.
+    # No server override, no disabled protection check, no extra class edits.
+    with zipfile.ZipFile(source) as original:
+        names = original.namelist()
+        if (len(names) != len(set(names)) or original.testzip() is not None
+                or any(name.startswith("META-INF/") and name.upper().endswith((".SF", ".RSA", ".DSA", ".EC"))
+                       for name in names)):
+            raise RuntimeError("Invalid, duplicate or signed source JAR")
+        descriptor = original.read("plugin.yml")
+        if re.search(rb"(?m)^\s*folia-supported\s*:", descriptor):
+            raise RuntimeError("Production artifact unexpectedly declares Folia support")
+        revised = descriptor.rstrip(b"\r\n") + b"\nfolia-supported: true\n"
+        with zipfile.ZipFile(target, "x") as fixture:
+            for info in original.infolist():
+                fixture.writestr(info, revised if info.filename == "plugin.yml" else original.read(info.filename))
+        with zipfile.ZipFile(target) as fixture:
+            if fixture.namelist() != names or fixture.read("plugin.yml") != revised:
+                raise RuntimeError("Folia fixture descriptor or archive layout mismatch")
+            if any(original.read(name) != fixture.read(name) for name in names if name != "plugin.yml"):
+                raise RuntimeError("Folia fixture changed production payload")
+    return digest(target)
+
+
 def read_log(path):
     return path.read_text(encoding="utf-8", errors="replace")
 
@@ -111,10 +152,14 @@ def validate_log(log, phase=None, software=None):
             raise RuntimeError("Missing runtime marker: " + expected)
     if phase is not None and f"SFUG_NATIVE_PROBE {phase} PASS" not in log:
         raise RuntimeError("Missing native gameplay result: " + phase)
-    if phase == "first" and "SFUG_NETWORK_PROBE PASS" not in log:
+    if phase == "first" and software != "folia" and "SFUG_NETWORK_PROBE PASS" not in log:
         raise RuntimeError("Missing native network conservation result")
     if phase is not None and software is not None and f"SFUG_PLATFORM_PROBE {software} PASS" not in log:
         raise RuntimeError("Missing expected runtime platform result: " + software)
+    if phase is not None and software == "folia":
+        for island in ("west", "east"):
+            if f"SFUG_FOLIA_REGION {phase} {island} PASS" not in log:
+                raise RuntimeError("Missing independent region result: " + island)
     forbidden = (
         r"Error occurred while enabling (?:Slimefun|UltimateGenerators)",
         r"Could not load .*?(?:Slimefun|UltimateGenerators)",
@@ -122,6 +167,9 @@ def validate_log(log, phase=None, software=None):
         r"/ERROR\].*?\[UltimateGenerators\]",
         r"Exception in server tick loop",
         r"SFUG_NATIVE_PROBE (?:first|restart) FAIL",
+        r"Cannot (?:read|write|access|modify).*?(?:region|thread)",
+        r"Thread failed main thread check",
+        r"TickThread.*?ensureTickThread",
     )
     for pattern in forbidden:
         if re.search(pattern, log):
@@ -177,7 +225,7 @@ def boot(directory, label, software):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--minecraft", required=True, choices=("1.21.11", "26.3"))
-    parser.add_argument("--software", choices=("paper", "purpur"), default="paper")
+    parser.add_argument("--software", choices=("paper", "purpur", "folia"), default="paper")
     parser.add_argument("--server-build", "--paper-build", dest="server_build", type=int)
     parser.add_argument("--core", type=pathlib.Path, required=True)
     parser.add_argument("--addon", type=pathlib.Path, required=True)
@@ -194,7 +242,12 @@ def main():
     plugins = directory / "plugins"
     plugins.mkdir()
     shutil.copyfile(args.core, plugins / "Slimefun-Legacy.jar")
-    shutil.copyfile(args.addon, plugins / "UltimateGenerators.jar")
+    installed_addon = plugins / "UltimateGenerators.jar"
+    if args.software == "folia":
+        installed_sha = prepare_folia_fixture(args.addon, installed_addon)
+    else:
+        shutil.copyfile(args.addon, installed_addon)
+        installed_sha = digest(installed_addon)
     shutil.copyfile(args.probe, plugins / "UltimateGeneratorsRuntimeProbe.jar")
     (plugins / "bStats").mkdir()
     (plugins / "bStats" / "config.yml").write_text("enabled: false\n", encoding="utf-8")
@@ -204,16 +257,23 @@ def main():
         "level-name=smoke-world\nlevel-type=minecraft:flat\ngenerate-structures=false\n"
         "max-players=1\nspawn-protection=0\nview-distance=2\nsimulation-distance=2\n"
         "pause-when-empty-seconds=-1\nenable-query=false\nenable-rcon=false\n", encoding="utf-8")
-    receipt = (download_paper(directory, args.minecraft, args.server_build) if args.software == "paper"
-               else download_purpur(directory, args.minecraft, args.server_build))
+    downloader = {"paper": download_paper, "purpur": download_purpur, "folia": download_folia}[args.software]
+    receipt = downloader(directory, args.minecraft, args.server_build)
     receipt.update(core_sha256=digest(args.core), addon_sha256=digest(args.addon),
-                   probe_sha256=digest(args.probe))
+                   probe_sha256=digest(args.probe), installed_addon_sha256=installed_sha,
+                   test_only_folia_descriptor=args.software == "folia")
     (directory / "runtime-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     boot(directory, "first", args.software)
     boot(directory, "restart", args.software)
+    if digest(installed_addon) != installed_sha or digest(args.core) != CORE_SHA256:
+        raise RuntimeError("Installed addon or pinned source core changed during the test")
+    scope = ("Two independently owned regions: native fuel, refinery, storage, modular crystal link, "
+             "wrong-region rejection and clean restart; not cross-region transport or Folia admission."
+             if args.software == "folia" else
+             "Registered provider/ticker operations, actual native energy/cargo network routing and clean-restart conservation.")
     (directory / "smoke-result.txt").write_text(
         f"PASS: two {args.software} boots, catalogue registration, native gameplay probes, and clean exit.\n"
-        "Scope: registered provider/ticker operations, actual native energy/cargo network routing and clean-restart conservation.\n"
+        f"Scope: {scope}\n"
         "Not tested: player placement/crafting, third-party cargo/protection, in-flight persistence, historical migration.\n", encoding="utf-8")
     print((directory / "smoke-result.txt").read_text(), end="")
 

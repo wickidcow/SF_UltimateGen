@@ -39,6 +39,11 @@ jobs:
             minecraft: '26.3'
             server_build: '2646'
             software: purpur
+          - lane: folia-26.3
+            api: 26.3.build.273-stable
+            minecraft: '26.3'
+            server_build: '3'
+            software: folia
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
@@ -69,6 +74,7 @@ jobs:
               assert jar.testzip() is None
               names = jar.namelist()
               assert "plugin.yml" in names
+              assert b"folia-supported:" not in jar.read("plugin.yml"), "Experimental flag must not ship"
               assert not any(name.startswith("com/wickidcow/ultimategenerators/probe/") for name in names), "CI probe must never ship"
               assert "com/wickidcow/ultimategenerators/UltimateGenerators.class" in names
               for name in names:
@@ -82,6 +88,7 @@ jobs:
           cp build/libs/*.jar "dist/UltimateGenerators-0.1.0-SNAPSHOT-${{ matrix.lane }}.jar"
           sha256sum dist/*.jar
       - uses: actions/upload-artifact@v7
+        if: matrix.software != 'folia'
         with:
           path: dist/UltimateGenerators-0.1.0-SNAPSHOT-${{ matrix.lane }}.jar
           archive: false

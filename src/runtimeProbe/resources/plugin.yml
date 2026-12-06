@@ -2,6 +2,7 @@ name: UltimateGeneratorsRuntimeProbe
 version: '1'
 main: com.wickidcow.ultimategenerators.probe.RuntimeProbe
 api-version: '1.21'
+folia-supported: true
 depend: [Slimefun, UltimateGenerators]
 commands:
   sfugprobe:

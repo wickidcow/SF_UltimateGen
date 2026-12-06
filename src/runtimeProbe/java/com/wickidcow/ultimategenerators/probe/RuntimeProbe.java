@@ -66,7 +66,10 @@ public final class RuntimeProbe extends JavaPlugin {
         try {
             World world = Objects.requireNonNull(Bukkit.getWorld("smoke-world"), "Disposable world missing");
             check(Bukkit.getOnlinePlayers().isEmpty(), "Probe requires an empty disposable server");
-            check(!Slimefun.getSchedulerService().isFolia(), "This probe requires non-regionized Paper-family execution");
+            if (Slimefun.getSchedulerService().isFolia()) {
+                new FoliaRegionProbe(this).start(world, phase);
+                return true;
+            }
             String expectedPlatform = System.getProperty("sfug.runtime.platform", "");
             String platform = (Bukkit.getName() + " " + Bukkit.getVersion()).toLowerCase(java.util.Locale.ROOT);
             check(("paper".equals(expectedPlatform) && platform.contains("paper") && !platform.contains("purpur"))

@@ -102,8 +102,8 @@ Item identity must remain independent of presentation. Language fixes must not c
 | Server software | Status |
 | --- | --- |
 | Paper 1.21.11 / 26.3 | ✅ Two native startup/restart cycles passed; deeper gameplay validation in progress |
-| Purpur 26.3 build 2646 | 🧪 Pinned experimental native gameplay/restart lane added; results pending |
-| Folia | ⚠️ Experimental target; region safety not certified |
+| Purpur 26.3 build 2646 | ✅ Native gameplay/restart tests passed |
+| Folia 26.3 build 3 | 🧪 Separate test-only region fixture; public artifact does not declare support |
 | Leaf | ⚠️ Planned compatibility evaluation |
 | Spigot / CraftBukkit | ❌ Outside the current support targets |
 | Fabric / Forge / NeoForge | ❌ Not a server-mod distribution |
@@ -223,6 +223,12 @@ World access requires the owning scheduler context and an already loaded chunk. 
 ## Paper-family runtime validation
 
 The 48-item Paper 1.21.11 and Paper 26.3 native network and Doctor suite passed [run 47584741886](https://github.com/wickidcow/SF_UltimateGen/actions/runs/47584741886). The experimental Purpur lane uses the same pinned 26.3 Paper API and the same gameplay suite on Purpur 26.3 build 2646, matching the reviewed Legacy full-stack build pin. CI requires the official build metadata and checksum (SHA-256 if provided, otherwise the official MD5), records its own SHA-256 and checks the actual runtime platform on both boots. This lane is not a compatibility claim until the exact-revision run passes. No Folia support flag is enabled by this change.
+
+## Experimental Folia validation
+
+The Paper/Purpur suite passed on all three lanes in [run 47585424871](https://github.com/wickidcow/SF_UltimateGen/actions/runs/47585424871). A separate experimental lane now boots Folia 26.3 build 3, using the exact SHA-256 pinned by Legacy's native entity-retirement workflow. The production artifact still has no Folia support flag. CI creates a disposable install-only JAR with only its plugin descriptor changed, verifies every other entry is identical, records both SHA-256 values, and never uploads that flagged test copy as a release artifact.
+
+The new Folia probe schedules two distant chunks independently on their region owners, verifies each owner cannot access the other location, tests native long storage, enlarged fuel processing, refinery conservation, modular structure and live crystal association, and checks the completed state on restart. Doctor must defer on regionized execution instead of trying to create an inventory on an unsafe thread. These cases must pass before additional Folia admission work. Full native cross-region energy/cargo, player interactions, thermal reactor behavior, and Rainbow weather checks on Folia remain separate gates. This does not declare production Folia support.
 
 ## Native network validation
 
