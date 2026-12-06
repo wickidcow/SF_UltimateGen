@@ -29,14 +29,20 @@ class PaperSmokeTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as work:
             source = pathlib.Path(work) / "source.jar"
             target = pathlib.Path(work) / "fixture.jar"
-            with zipfile.ZipFile(source, "w") as jar:
+            with zipfile.ZipFile(source, "w", compression=zipfile.ZIP_DEFLATED) as jar:
                 jar.writestr("plugin.yml", b"name: UltimateGenerators\n")
                 jar.writestr("addon.class", b"test-payload")
+                jar.writestr("config.yml", b"option: false\n")
+            source_before = source.read_bytes()
             prepare_folia_fixture(source, target)
+            self.assertEqual(source_before, source.read_bytes())
             with zipfile.ZipFile(source) as original, zipfile.ZipFile(target) as fixture:
                 self.assertNotIn(b"folia-supported", original.read("plugin.yml"))
                 self.assertEqual(b"name: UltimateGenerators\nfolia-supported: true\n", fixture.read("plugin.yml"))
-                self.assertEqual(original.read("addon.class"), fixture.read("addon.class"))
+                self.assertIsNone(original.testzip())
+                self.assertIsNone(fixture.testzip())
+                for name in ("addon.class", "config.yml"):
+                    self.assertEqual(original.read(name), fixture.read(name))
             with self.assertRaises(RuntimeError):
                 prepare_folia_fixture(target, pathlib.Path(work) / "invalid.jar")
 

@@ -110,7 +110,7 @@ final class FoliaRegionProbe {
         EnergyNetComponent storage = (EnergyNetComponent) item(PHI);
         storage.setCharge(phi, 3_000_000_000L, phiData);
         storage.addCharge(phi, 2_000_000_000L, phiData);
-        check(storage.getChargeLong(phi, phiData) == 4_294_967_296L, "Long storage clamp mismatch");
+        check(storage.getChargeLong(phi, (ASlimefunDataContainer) phiData) == 4_294_967_296L, "Long storage clamp mismatch");
         storage.removeCharge(phi, 1_000_000_000L, phiData);
 
         Location lava = at(anchor, -4, 0);
@@ -122,16 +122,16 @@ final class FoliaRegionProbe {
         for (int slot : new int[] {24, 25, 50, 51, 52, 53}) {
             lavaMenu.replaceExistingItem(slot, new ItemStack(Material.COBBLESTONE, 64));
         }
-        check(provider.getGeneratedOutputLong(lava, lavaData) == 0 && amount(lavaMenu, 48) == 1,
+        check(provider.getGeneratedOutputLong(lava, (ASlimefunDataContainer) lavaData) == 0 && amount(lavaMenu, 48) == 1,
                 "Full output consumed region-owned fuel");
         lavaMenu.replaceExistingItem(53, null);
-        check(provider.getGeneratedOutputLong(lava, lavaData) == 0 && amount(lavaMenu, 48) == 0,
+        check(provider.getGeneratedOutputLong(lava, (ASlimefunDataContainer) lavaData) == 0 && amount(lavaMenu, 48) == 0,
                 "Region-owned fuel did not start");
         long energy = 0;
         for (int i = 0; i < 80; i++) {
-            energy += provider.getGeneratedOutputLong(lava, lavaData);
+            energy += provider.getGeneratedOutputLong(lava, (ASlimefunDataContainer) lavaData);
         }
-        check(energy == 800L && provider.getGeneratedOutputLong(lava, lavaData) == 0,
+        check(energy == 800L && provider.getGeneratedOutputLong(lava, (ASlimefunDataContainer) lavaData) == 0,
                 "Region-owned fuel output mismatch");
         check(amount(lavaMenu, 53) == 1 && lavaMenu.getItemInSlot(53).getType() == Material.BUCKET,
                 "Region-owned bucket conservation failed");
@@ -147,22 +147,22 @@ final class FoliaRegionProbe {
         for (int i = 0; i < 22; i++) {
             extractorItem.getBlockTicker().tick(extractor.getBlock(), extractorItem, extractorData);
         }
-        check(consumer.getChargeLong(extractor, extractorData) == 48L, "Region-owned refinery charge mismatch");
+        check(consumer.getChargeLong(extractor, (ASlimefunDataContainer) extractorData) == 48L, "Region-owned refinery charge mismatch");
         verifyBiomass(refinery);
 
         SlimefunBlockData enderData = place(anchor, ENDER);
         EnergyNetProvider ender = (EnergyNetProvider) item(ENDER);
         BlockMenu enderMenu = menu(enderData);
         enderMenu.replaceExistingItem(19, item(RUNE).getItem().clone());
-        check(ender.getGeneratedOutputLong(anchor, enderData) == 0 && amount(enderMenu, 19) == 1,
+        check(ender.getGeneratedOutputLong(anchor, (ASlimefunDataContainer) enderData) == 0 && amount(enderMenu, 19) == 1,
                 "Incomplete region-owned module consumed fuel");
         place(at(anchor, 0, -1), BASE);
         place(at(anchor, 0, -2), STABILIZER);
         // Explicit negative control: no world read is allowed for the non-owned target.
         Location remote = new Location(anchor.getWorld(), (otherCx << 4) + 8, 72, (otherCx << 4) + 8);
-        check(ender.getGeneratedOutputLong(remote, enderData) == 0 && amount(enderMenu, 19) == 1,
+        check(ender.getGeneratedOutputLong(remote, (ASlimefunDataContainer) enderData) == 0 && amount(enderMenu, 19) == 1,
                 "Modular generator crossed a region boundary");
-        check(ender.getGeneratedOutputLong(anchor, enderData) == 0 && amount(enderMenu, 19) == 0,
+        check(ender.getGeneratedOutputLong(anchor, (ASlimefunDataContainer) enderData) == 0 && amount(enderMenu, 19) == 0,
                 "Complete owned structure did not start");
         at(anchor, 0, 1).getBlock().setType(Material.OBSIDIAN, false);
         EnderCrystal crystal = anchor.getWorld().spawn(anchor.clone().add(0.5, 2, 0.5), EnderCrystal.class);
@@ -172,13 +172,13 @@ final class FoliaRegionProbe {
         bind.setAccessible(true);
         check("BOUND".equals(bind.invoke(ender, anchor, enderData, crystal).toString()),
                 "Owned crystal binding failed");
-        check(ender.getGeneratedOutputLong(anchor, enderData) == 512,
+        check(ender.getGeneratedOutputLong(anchor, (ASlimefunDataContainer) enderData) == 512,
                 "Owned crystal bonus mismatch");
         at(anchor, 0, -1).getBlock().setType(Material.STONE, false);
-        check(ender.getGeneratedOutputLong(anchor, enderData) == 0,
+        check(ender.getGeneratedOutputLong(anchor, (ASlimefunDataContainer) enderData) == 0,
                 "Invalid physical module generated power");
         at(anchor, 0, -1).getBlock().setType(item(BASE).getItem().getType(), false);
-        check(ender.getGeneratedOutputLong(anchor, enderData) == 512, "Restored owned module failed");
+        check(ender.getGeneratedOutputLong(anchor, (ASlimefunDataContainer) enderData) == 512, "Restored owned module failed");
     }
 
     private void verifyRestart(Location anchor, int otherCx, String label, int attempt) {
@@ -198,14 +198,14 @@ final class FoliaRegionProbe {
                         task -> verifyRestart(anchor, otherCx, label, attempt + 1), 2L);
                 return;
             }
-            check(((EnergyNetComponent) item(PHI)).getChargeLong(phi, phiData) == 3_294_967_296L,
+            check(((EnergyNetComponent) item(PHI)).getChargeLong(phi, (ASlimefunDataContainer) phiData) == 3_294_967_296L,
                     "Owned long charge was not preserved");
             BlockMenu lavaMenu = menu(lavaData);
             check(lavaMenu.toInventory().getSize() == 54 && amount(lavaMenu, 47) == 1
                     && lavaMenu.getItemInSlot(47).getType() == Material.LAVA_BUCKET
                     && amount(lavaMenu, 53) == 1 && lavaMenu.getItemInSlot(53).getType() == Material.BUCKET,
                     "Owned expanded inventory was not preserved");
-            check(((EnergyNetComponent) item(EXTRACTOR)).getChargeLong(extractor, extractorData) == 48L,
+            check(((EnergyNetComponent) item(EXTRACTOR)).getChargeLong(extractor, (ASlimefunDataContainer) extractorData) == 48L,
                     "Owned consumer charge changed after restart");
             verifyBiomass(menu(extractorData));
             pass("restart", label);

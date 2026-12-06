@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Boot a disposable, localhost-bound Paper-family server twice and retain evidence."""
 import argparse
+import copy
 import hashlib
 import json
 import pathlib
@@ -131,7 +132,10 @@ def prepare_folia_fixture(source, target):
         revised = descriptor.rstrip(b"\r\n") + b"\nfolia-supported: true\n"
         with zipfile.ZipFile(target, "x") as fixture:
             for info in original.infolist():
-                fixture.writestr(info, revised if info.filename == "plugin.yml" else original.read(info.filename))
+                # writestr mutates ZipInfo offsets, CRC and sizes. Never hand it
+                # the source archive's live central-directory record.
+                payload = revised if info.filename == "plugin.yml" else original.read(info.filename)
+                fixture.writestr(copy.copy(info), payload)
         with zipfile.ZipFile(target) as fixture:
             if fixture.namelist() != names or fixture.read("plugin.yml") != revised:
                 raise RuntimeError("Folia fixture descriptor or archive layout mismatch")
