@@ -215,8 +215,9 @@ def validate_log(log, phase=None, software=None):
         raise RuntimeError("Missing expected runtime platform result: " + software)
     if phase is not None and software == "folia":
         for island in ("west", "east"):
-            if f"SFUG_FOLIA_REGION {phase} {island} PASS" not in log:
-                raise RuntimeError("Missing independent region result: " + island)
+            for category in ("REGION", "NETWORK", "RAINBOW"):
+                if f"SFUG_FOLIA_{category} {phase} {island} PASS" not in log:
+                    raise RuntimeError(f"Missing independent region result: {category}/{island}")
     forbidden = (
         r"Error occurred while enabling (?:Slimefun|UltimateGenerators)",
         r"Could not load .*?(?:Slimefun|UltimateGenerators)",
@@ -372,7 +373,8 @@ def main():
     receipt["completed"] = True
     (directory / "runtime-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     scope = ("Two independently owned regions: native fuel, refinery, storage, modular crystal link, "
-             "wrong-region rejection and clean restart; not cross-region transport or Folia admission."
+             "Rainbow enclosure, local native EnergyNet/CargoNet, wrong-region rejection and clean restart; "
+             "not cross-region transport, thermal reactor, or Folia admission."
              if args.software == "folia" else
              "Registered provider/ticker operations, actual native energy/cargo network routing and clean-restart conservation.")
     (directory / "smoke-result.txt").write_text(

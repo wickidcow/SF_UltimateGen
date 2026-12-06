@@ -105,7 +105,13 @@ class PaperSmokeTest(unittest.TestCase):
         folia = healthy + "\nSFUG_PLATFORM_PROBE folia PASS\nSFUG_NATIVE_PROBE first PASS"
         with self.assertRaises(RuntimeError):
             validate_log(folia, "first", "folia")
-        validate_log(folia + "\nSFUG_FOLIA_REGION first west PASS\nSFUG_FOLIA_REGION first east PASS", "first", "folia")
+        folia_markers = "\n".join(f"SFUG_FOLIA_{category} first {island} PASS"
+                                  for category in ("REGION", "NETWORK", "RAINBOW")
+                                  for island in ("west", "east"))
+        validate_log(folia + "\n" + folia_markers, "first", "folia")
+        with self.assertRaises(RuntimeError):
+            validate_log(folia + "\n" + folia_markers.replace("SFUG_FOLIA_NETWORK first east PASS", ""),
+                         "first", "folia")
         with self.assertRaises(RuntimeError):
             validate_log(healthy.replace("48/48 registered", "47/48 registered"))
         with self.assertRaises(RuntimeError):

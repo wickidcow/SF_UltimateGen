@@ -54,7 +54,7 @@ public final class RuntimeProbe extends JavaPlugin {
     private static final long RESTART_CHARGE = 3_294_967_296L;
     private Chunk heldChunk;
     private Chunk networkChunk;
-    private static final long NETWORK_INITIAL = 3_000_000_016L;
+    static final long NETWORK_INITIAL = 3_000_000_016L;
     private static final String BIO_REFINERY = "SFUG_BIOFUEL_REFINERY";
     private boolean started;
 
@@ -93,7 +93,7 @@ public final class RuntimeProbe extends JavaPlugin {
             if ("first".equals(phase)) {
                 verifyDoctor();
                 exercise(world);
-                verifyEnergyNetwork(world);
+                verifyEnergyNetwork(networkOrigin(world));
                 verifyThermalReactor(world);
                 beginCargo(world);
             } else {
@@ -565,12 +565,12 @@ public final class RuntimeProbe extends JavaPlugin {
         getLogger().info("SFUG_THERMAL_PROBE PASS: native coolant routing, progression and output conservation");
     }
 
-    private static void verifyEnergyNetwork(World world) {
-        Location regulator = netAt(world, 2, 72, 2);
-        Location transmitter = netAt(world, 8, 72, 2);
-        Location storage = netAt(world, 13, 72, 2);
-        Location consumer = netAt(world, 13, 72, 5);
-        Location generator = netAt(world, 2, 72, 5);
+    static void verifyEnergyNetwork(Location origin) {
+        Location regulator = fixtureAt(origin, 2, 72, 2);
+        Location transmitter = fixtureAt(origin, 8, 72, 2);
+        Location storage = fixtureAt(origin, 13, 72, 2);
+        Location consumer = fixtureAt(origin, 13, 72, 5);
+        Location generator = fixtureAt(origin, 2, 72, 5);
         SlimefunBlockData regulatorData = place(regulator, "ENERGY_REGULATOR");
         SlimefunBlockData glassData = place(transmitter, "SFUG_GLASS_ELECTRICITY_TRANSMITTER");
         SlimefunBlockData storageData = place(storage, PHI);
@@ -652,20 +652,32 @@ public final class RuntimeProbe extends JavaPlugin {
         return total;
     }
 
-    private static Location netAt(World world, int x, int y, int z) {
-        return new Location(world, 8192 + x, y, 8192 + z);
+    private static Location networkOrigin(World world) {
+        return new Location(world, 8192, 0, 8192);
     }
 
-    private record CargoFixture(CargoNet network, Location manager, SlimefunBlockData managerData,
+    static Location fixtureAt(Location origin, int x, int y, int z) {
+        return origin.clone().add(x, y, z);
+    }
+
+    private static Location netAt(World world, int x, int y, int z) {
+        return fixtureAt(networkOrigin(world), x, y, z);
+    }
+
+    record CargoFixture(CargoNet network, Location manager, SlimefunBlockData managerData,
                                 BlockMenu source, BlockMenu destination) {}
 
     /** Actual native CargoNet routes an authentic producer output to a refinery. */
     private void beginCargo(World world) {
-        Location source = netAt(world, 2, 100, 8);
-        Location destination = netAt(world, 10, 100, 8);
-        Location input = netAt(world, 3, 100, 8);
-        Location output = netAt(world, 9, 100, 8);
-        Location manager = netAt(world, 6, 100, 8);
+        driveCargo(prepareCargo(networkOrigin(world)), 0, false);
+    }
+
+    static CargoFixture prepareCargo(Location origin) {
+        Location source = fixtureAt(origin, 2, 100, 8);
+        Location destination = fixtureAt(origin, 10, 100, 8);
+        Location input = fixtureAt(origin, 3, 100, 8);
+        Location output = fixtureAt(origin, 9, 100, 8);
+        Location manager = fixtureAt(origin, 6, 100, 8);
         SlimefunBlockData sourceData = place(source, EXTRACTOR);
         SlimefunBlockData destinationData = place(destination, BIO_REFINERY);
         SlimefunBlockData managerData = place(manager, "CARGO_MANAGER");
@@ -689,9 +701,8 @@ public final class RuntimeProbe extends JavaPlugin {
         for (int slot : new int[] {19, 20}) {
             destinationMenu.replaceExistingItem(slot, new ItemStack(Material.COBBLESTONE, 64));
         }
-        CargoFixture fixture = new CargoFixture(CargoNet.getNetworkFromLocationOrCreate(manager),
+        return new CargoFixture(CargoNet.getNetworkFromLocationOrCreate(manager),
                 manager, managerData, sourceMenu, destinationMenu);
-        driveCargo(fixture, 0, false);
     }
 
     private static void cargoNode(Location location, String id, BlockFace facing) {
@@ -744,7 +755,7 @@ public final class RuntimeProbe extends JavaPlugin {
         }
     }
 
-    private static int countCanonical(BlockMenu menu, String id, int[] slots) {
+    static int countCanonical(BlockMenu menu, String id, int[] slots) {
         SlimefunItem expected = item(id);
         int count = 0;
         for (int slot : slots) {

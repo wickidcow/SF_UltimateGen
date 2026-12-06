@@ -39,7 +39,9 @@ class UniversalReceiptTest(unittest.TestCase):
                                "Disabling UltimateGenerators v3.0.0", "Disabling Slimefun v4.1.83",
                                f"SFUG_NATIVE_PROBE {phase} PASS", f"SFUG_PLATFORM_PROBE {software} PASS"]
                     if folia:
-                        markers.extend(f"SFUG_FOLIA_REGION {phase} {island} PASS" for island in ("west", "east"))
+                        markers.extend(f"SFUG_FOLIA_{category} {phase} {island} PASS"
+                                       for category in ("REGION", "NETWORK", "RAINBOW")
+                                       for island in ("west", "east"))
                     else:
                         markers.extend(("SFUG_NETWORK_PROBE PASS", "SFUG_THERMAL_PROBE PASS"))
                     log.write_text("\n".join(markers))

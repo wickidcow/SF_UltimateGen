@@ -108,7 +108,7 @@ Item identity must remain independent of presentation. Language fixes must not c
 | Paper 26.2 | ✅ Universal 3.0.0 native gameplay/restart tests passed |
 | Purpur 26.3 build 2646 | ✅ Native gameplay/restart tests passed |
 | Folia 26.3 build 3 | ✅ Scoped experimental region tests passed; public artifact does not declare support |
-| Leaf 26.2 build 137 | 🧪 Loader bootstrap identified; full runtime tests pending |
+| Leaf 26.2 build 137 | ✅ Universal 3.0.0 native gameplay/restart tests passed |
 | Spigot / CraftBukkit | ❌ Outside the current support targets |
 | Fabric / Forge / NeoForge | ❌ Not a server-mod distribution |
 
@@ -333,3 +333,7 @@ Made for **Slimefun Legacy** · Maintained by **wickidcow** · Built for the com
 The thermal coolant now uses Legacy's native `CoolantCell` item type so the Reactor Access Port routes it into coolant rather than fuel slots. The non-regionized native probe checks blocked outputs, port-fed uranium, full-buffer pause, 100 real progressing ticks (44,800 J and two coolant cells), an explicitly shortened final-tick fixture, exact canonical Neptunium in the access port, and completed fuel/byproduct state on restart. It does not exercise the full 1200-second burn or actual reactor explosions, and is not Folia reactor certification.
 
 Leaf 26.2 build 137's first launch intentionally generates `config/leaf-loader.yml` and exits before Slimefun enables. The downloaded official server digest is now pinned; CI accepts at most one clean, exact QuantumLeaper config-only exit on the first launch and preserves its log separately, then requires both full native gameplay boots. A loader bootstrap alone never satisfies the release evidence gate.
+
+### Six-platform universal verification and expanded Folia fixtures
+
+[Run 47593128942](https://github.com/wickidcow/SF_UltimateGen/actions/runs/47593128942) passed the aggregate six-platform gate, including the pinned Leaf loader lifecycle and native thermal coolant/access-port tests. The single distribution was `SF_UltimateGenerator3.0.0.jar`, SHA-256 `b991aed799a5a1509fccbad724496f57f37a4b8a0e3fc6100f9e9411857b6824`. The subsequent Folia-only test expansion reuses the native electricity and cargo fixtures at two distant independently owned chunks, verifies local network conservation and canonical transport across restart, and adds full Rainbow enclosure, invalid material, full buffer, wrong-owner rejection and shortened final-tick completion on both region owners. These new cases must pass fresh CI. They do not certify transport between distinct regions, complete long-duration reactor behavior, player interaction, or production Folia admission. Legacy v4.1.83's native `Reactor` uses a shared non-concurrent explosion queue and scheduled neighbor checks; thermal operation on Folia remains unverified and must not be admitted on this evidence alone.
