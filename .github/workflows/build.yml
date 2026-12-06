@@ -1,0 +1,241 @@
+name: Build UltimateGenerators
+
+on:
+  push:
+    branches: [main, 'feat/legacy-generator-foundation']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sfug-build-${{ github.event_name }}-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || github.head_ref != 'feat/legacy-generator-foundation'
+    name: Build one universal addon JAR
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      jar_name: ${{ steps.stage.outputs.jar_name }}
+      addon_sha256: ${{ steps.stage.outputs.addon_sha256 }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.2'
+      - name: Download and verify published core
+        run: |
+          set -euo pipefail
+          mkdir -p .deps
+          curl --fail --location --retry 3 --output .deps/Slimefun-Legacy.jar https://github.com/wickidcow/Slimefun-Legacy/releases/download/v4.1.83/Slimefun-Legacy4.1.83.jar
+          echo '1be90c31dd69f42c3508e81b5575d38c57cdc12a9aa03923cf4d6774d1dc5f73  .deps/Slimefun-Legacy.jar' | sha256sum -c -
+      - name: Compile universal JAR against the 1.21.11 baseline
+        run: |
+          set -euo pipefail
+          gradle clean build runtimeProbeJar --no-daemon -PpaperApiVersion=1.21.11-R0.1-SNAPSHOT
+          gradle dependencyInsight --dependency io.papermc.paper:paper-api --configuration compileClasspath --no-daemon -PpaperApiVersion=1.21.11-R0.1-SNAPSHOT >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify exact name, Java 21 bytecode and distribution contents
+        id: stage
+        run: |
+          set -euo pipefail
+          mkdir -p dist ci-inputs ci-test-results
+          python3 - <<'PY'
+          import hashlib, os, pathlib, re, shutil, struct, zipfile
+          version = pathlib.Path("gradle.properties").read_text().strip().removeprefix("projectVersion=")
+          assert re.fullmatch(r"3\.0\.[0-9]+", version), version
+          name = f"SF_UltimateGenerator{version}.jar"
+          jars = list(pathlib.Path("build/libs").glob("*.jar"))
+          assert len(jars) == 1 and jars[0].name == name, jars
+          with zipfile.ZipFile(jars[0]) as jar:
+              assert jar.testzip() is None
+              names = jar.namelist()
+              assert len(names) == len(set(names)), "Duplicate archive entries"
+              descriptor = jar.read("plugin.yml").decode("utf-8")
+              assert re.search(r"(?m)^version:\s*['\"]?" + re.escape(version) + r"['\"]?\s*$", descriptor)
+              assert "folia-supported:" not in descriptor, "Experimental flag must not ship"
+              assert "com/wickidcow/ultimategenerators/UltimateGenerators.class" in names
+              for entry in names:
+                  if entry.endswith(".class"):
+                      assert entry.startswith("com/wickidcow/ultimategenerators/"), entry
+                      assert not entry.startswith("com/wickidcow/ultimategenerators/probe/"), entry
+                      assert struct.unpack(">H", jar.read(entry)[6:8])[0] == 65, entry
+          target = pathlib.Path("dist") / name
+          shutil.copyfile(jars[0], target)
+          shutil.copyfile("build/runtime-probe/UltimateGeneratorsRuntimeProbe.jar",
+                          "ci-inputs/UltimateGeneratorsRuntimeProbe.jar")
+          for report in pathlib.Path("build/test-results/test").glob("TEST-*.xml"):
+              shutil.copyfile(report, pathlib.Path("ci-test-results") / report.name)
+          digest = hashlib.sha256(target.read_bytes()).hexdigest()
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write(f"jar_name={name}\naddon_sha256={digest}\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as output:
+              output.write(f"\nUniversal distribution: `{name}`\n\nSHA-256: `{digest}`\n")
+          PY
+          git rev-parse HEAD > ci-inputs/source-commit.txt
+          sha256sum dist/*.jar ci-inputs/UltimateGeneratorsRuntimeProbe.jar .deps/Slimefun-Legacy.jar > ci-inputs/SHA256SUMS
+      - name: Independently rebuild the baseline and compare exact bytes
+        run: |
+          set -euo pipefail
+          gradle clean build runtimeProbeJar --no-daemon --offline --no-build-cache --rerun-tasks -PpaperApiVersion=1.21.11-R0.1-SNAPSHOT
+          cmp "dist/${{ steps.stage.outputs.jar_name }}" "build/libs/${{ steps.stage.outputs.jar_name }}"
+          cmp ci-inputs/UltimateGeneratorsRuntimeProbe.jar build/runtime-probe/UltimateGeneratorsRuntimeProbe.jar
+          sha256sum -c ci-inputs/SHA256SUMS
+          printf '%s\n' 'PASS: independently rebuilt baseline JAR and probe are byte-identical.' > ci-inputs/reproducibility.txt
+          cat ci-inputs/reproducibility.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Check modern 26.3 API without publishing another JAR
+        run: |
+          set -euo pipefail
+          gradle clean compileJava compileRuntimeProbe --no-daemon -PpaperApiVersion=26.3.build.273-stable
+          gradle dependencyInsight --dependency io.papermc.paper:paper-api --configuration compileClasspath --no-daemon -PpaperApiVersion=26.3.build.273-stable >> "$GITHUB_STEP_SUMMARY"
+          sha256sum -c ci-inputs/SHA256SUMS
+      - name: Verify runtime harness contracts
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+      - name: Upload the only distributable JAR (raw, no ZIP wrapper)
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/${{ steps.stage.outputs.jar_name }}
+          archive: false
+          if-no-files-found: error
+      - name: Upload internal runtime probe and checksum manifest
+        uses: actions/upload-artifact@v7
+        with:
+          name: ci-only-runtime-inputs
+          path: ci-inputs/
+          if-no-files-found: error
+      - name: Upload unit test evidence
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-results-universal
+          path: ci-test-results/TEST-*.xml
+          if-no-files-found: warn
+
+  native:
+    name: Native runtime (${{ matrix.lane }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lane: paper-1.21.11
+            minecraft: '1.21.11'
+            server_build: ''
+            software: paper
+          - lane: paper-26.2
+            minecraft: '26.2'
+            server_build: ''
+            software: paper
+          - lane: paper-26.3
+            minecraft: '26.3'
+            server_build: '273'
+            software: paper
+          - lane: purpur-26.3
+            minecraft: '26.3'
+            server_build: '2646'
+            software: purpur
+          - lane: folia-26.3
+            minecraft: '26.3'
+            server_build: '3'
+            software: folia
+          - lane: leaf-26.2
+            minecraft: '26.2'
+            server_build: '137'
+            software: leaf
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.minecraft == '1.21.11' && '21' || '25' }}
+      - name: Download the exact universal JAR
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.build.outputs.jar_name }}
+          path: dist/
+      - name: Download internal probe and source manifest
+        uses: actions/download-artifact@v8
+        with:
+          name: ci-only-runtime-inputs
+          path: ci-inputs/
+      - name: Verify the shared JAR and pinned published core
+        env:
+          ADDON_NAME: ${{ needs.build.outputs.jar_name }}
+          ADDON_SHA256: ${{ needs.build.outputs.addon_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$(cat ci-inputs/source-commit.txt)" ]]
+          grep -Fx 'PASS: independently rebuilt baseline JAR and probe are byte-identical.' ci-inputs/reproducibility.txt
+          mkdir -p .deps
+          curl --fail --location --retry 3 --output .deps/Slimefun-Legacy.jar https://github.com/wickidcow/Slimefun-Legacy/releases/download/v4.1.83/Slimefun-Legacy4.1.83.jar
+          sha256sum -c ci-inputs/SHA256SUMS
+          printf '%s  dist/%s\n' "$ADDON_SHA256" "$ADDON_NAME" | sha256sum -c -
+      - name: Boot the universal addon twice, then verify creative opt-in and opt-out
+        env:
+          MINECRAFT_VERSION: ${{ matrix.minecraft }}
+          SERVER_BUILD: ${{ matrix.server_build }}
+          SERVER_SOFTWARE: ${{ matrix.software }}
+          ADDON_NAME: ${{ needs.build.outputs.jar_name }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ -n "$SERVER_BUILD" ]]; then args+=(--server-build "$SERVER_BUILD"); fi
+          python3 scripts/paper_smoke.py --software "$SERVER_SOFTWARE" --minecraft "$MINECRAFT_VERSION" "${args[@]}" \
+            --source "$(git rev-parse HEAD)" \
+            --core .deps/Slimefun-Legacy.jar --addon "dist/$ADDON_NAME" \
+            --probe ci-inputs/UltimateGeneratorsRuntimeProbe.jar \
+            --work build/native-smoke
+      - name: Upload native runtime evidence (no additional addon JAR)
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: native-smoke-${{ matrix.lane }}
+          path: |
+            build/native-smoke/*.console.log
+            build/native-smoke/runtime-receipt.json
+            build/native-smoke/smoke-result.txt
+          if-no-files-found: warn
+
+  verify:
+    name: Verify universal artifact and all native receipts
+    needs: [build, native]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.build.outputs.jar_name }}
+          path: dist/
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: native-smoke-*
+          path: receipts/
+          merge-multiple: false
+      - name: Validate exact source, server identity, native logs and shared artifact
+        env:
+          JAR_NAME: ${{ needs.build.outputs.jar_name }}
+          JAR_SHA256: ${{ needs.build.outputs.addon_sha256 }}
+        run: |
+          set -euo pipefail
+          python3 scripts/verify_universal_receipts.py \
+            --source "$(git rev-parse HEAD)" --addon "dist/$JAR_NAME" \
+            --sha256 "$JAR_SHA256" --receipts receipts/ \
+            --output universal-verification.json
+          cat universal-verification.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: universal-verification
+          path: universal-verification.json
+          archive: false
+          if-no-files-found: error

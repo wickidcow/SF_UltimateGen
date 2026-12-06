@@ -50,10 +50,10 @@ The following features are implemented as development previews. Recipes, capacit
 | Category | Equipment |
 | --- | --- |
 | 🌱 **Renewable fuels** | Biomass Extractor, Biofuel Refinery, Biofuel Generator |
-| 🛢️ **Industrial fuels** | Diesel Refinery, Diesel Generator, fuel components |
-| 🐉 **Special generators** | Dragon Breath Generator and Quantum Solar Generator |
+| 🛢️ **Industrial fuels** | Diesel Refinery, Diesel Generator, fuel components and four enlarged native generators |
+| 🐉 **Special generators** | Dragon Breath Generator, Nether Star Generator and Quantum Solar Generator |
 | ⚛️ **Nuclear technology** | Reaction Generator, Heavy Water Refining Machine and Thermal Neutron Reactor |
-| 🔋 **Electricity storage** | Eight storage tiers from Basic through Phi, with battery upgrades |
+| 🔋 **Electricity storage** | Eight storage tiers from Basic through Phi, with battery upgrades and glass transmitters |
 | 🌈 **Modular equipment** | Ender Crystal Generator and Rainbow Reactor previews |
 | 🛠️ **Creative utilities** | Admin-controlled Endless Generator, disabled by default |
 
@@ -63,12 +63,15 @@ The native Slimefun Guide organizes the equipment into Components and Fuels, Pro
 
 ## 📦 Download and requirements
 
+The owner-requested release series is 3.0.X, beginning with 3.0.0. Every build has exactly one distributable addon JAR: `SF_UltimateGenerator3.0.X.jar` with the patch number substituted. There are no Minecraft-version or platform suffixes. All native runtime lanes download and verify the same artifact; the newer API compile check does not publish another JAR. The compatibility target is 1.21.11 through 26.3+, subject to the matching Slimefun Legacy core's supported runtime and version-specific test evidence. A future Minecraft release is not automatically certified.
+
 | Requirement | Development target |
 | --- | --- |
 | **Required plugin** | [Slimefun Legacy](https://github.com/wickidcow/Slimefun-Legacy), development baseline v4.1.83 |
-| **Server API** | Paper 1.21.11 and 26.3 compilation lanes |
+| **Server API** | One 1.21.11-baseline JAR for the 1.21.11–26.3+ target; modern 26.3 compile check |
 | **Java runtime** | Java 21 for the 1.21.11 line; Java 25 for modern 26.x targets |
 | **Build toolchain** | Java 25, Gradle 9.9.2, Java 21 addon bytecode |
+| **Distribution** | `SF_UltimateGenerator3.0.0.jar` (one raw JAR per version) |
 | **Additional libraries** | No separate GuizhanLibPlugin, Kotlin or CS-CoreLib dependency |
 | **Client** | Standard Minecraft Java client; no client-side mod required |
 
@@ -101,10 +104,11 @@ Item identity must remain independent of presentation. Language fixes must not c
 
 | Server software | Status |
 | --- | --- |
-| Paper 1.21.11 / 26.3 | 🧪 Development API targets; runtime and gameplay validation required |
-| Purpur | 🧪 Planned runtime validation |
-| Folia | ⚠️ Experimental target; region safety not certified |
-| Leaf | ⚠️ Planned compatibility evaluation |
+| Paper 1.21.11 / 26.3 | ✅ Universal 3.0.0 native gameplay/network/Doctor tests passed |
+| Paper 26.2 | ✅ Universal 3.0.0 native gameplay/restart tests passed |
+| Purpur 26.3 build 2646 | ✅ Native gameplay/restart tests passed |
+| Folia 26.3 build 3 | ✅ Scoped experimental region tests passed; public artifact does not declare support |
+| Leaf 26.2 build 137 | ✅ Universal 3.0.0 native gameplay/restart tests passed |
 | Spigot / CraftBukkit | ❌ Outside the current support targets |
 | Fabric / Forge / NeoForge | ❌ Not a server-mod distribution |
 
@@ -151,6 +155,26 @@ Rates and recipes are provisional for balance review. Generators use the core's 
 
 New IDs are intentionally isolated until the old releases' actual IDs and persisted formats have been audited. **Do not replace an older UltimateGenerators installation with this preview**; no automatic migration is implemented.
 
+## Additional original generator equipment
+
+- Nether Star Generator: nominal 128 J/s, 1,024 J buffer, 120 seconds per Nether Star (15,360 J total). Native fuel processing, no entity effect or coolant.
+- Glass Electricity Transmitter: native 16 J capacitor with a transparent cyan glass shell, four canonical blocks per recipe. It extends the native network without generating energy.
+
+Both use new SFUG item IDs. See the [historical compatibility audit](docs/historical-compatibility.md) for source-pinned identity differences and remaining features.
+
+## Enlarged generators and storage components
+
+Solid Storage Expansion and Liquid Storage Expansion are crafting components used to upgrade existing native machines into four separate SFUG items. Every enlarged generator uses a 54-slot menu with six fuel slots and six byproduct slots instead of two each. Core-native fuel recipes, energy generation, output handling, cargo routing and break cleanup remain inherited. No independent ticking loop or storage database is introduced.
+
+| Generator | Nominal generation | Buffer |
+| --- | ---: | ---: |
+| Enlarged Coal Generator | 16 J/s | 256 J |
+| Enlarged Bio Reactor | 8 J/s | 512 J |
+| Enlarged Lava Generator | 20 J/s | 2,048 J |
+| Enlarged Combustion Reactor | 24 J/s | 1,024 J |
+
+The preview keeps native energy yield per fuel and increases the buffer to four times the corresponding base machine. These are provisional balance values. New native probe cases check the actual 54-slot preset, cargo slot mappings, blocked output, exact bucket return and extra-slot restart persistence. This does not yet exercise real cargo nodes or player clicks. No old placed machine is resized or converted.
+
 ## Advanced energy equipment
 
 Four crafting-only battery upgrades (Advanced, Alpha, Beta and Gamma) and an Electricity Storage Unit are required for the storage progression. These are not handheld rechargeable tools.
@@ -189,16 +213,42 @@ These are independent gameplay implementations; the new Heavy Water Canister use
 
 The survival guide uses the native nested item group with five child categories: Components and Fuels, Processing Machines, Generators, Electricity Storage, and Modular Generators. The original `generators` group key remains attached to the normal generator category. Search remains native to Slimefun. Cheat-mode category navigation and in-game layout are not yet tested.
 
-- Ender Crystal Generator: 512 J/s nominal, 14,336 J buffer. Fuel: Complex Ender Rune; returns Stone Chunk. Place the generator directly above its registered Base, with the registered Stabilizer immediately below the Base.
-- Rainbow Reactor: 1,536 J/s nominal, 32,768 J buffer. Fuel: Rainbow Alloy; returns Magnesium Dust. Place the generator above four consecutive registered Reinforced Rainbow Glass blocks.
+- Ender Crystal Generator: 512 J/s nominal, up to 1,024 J/s with one linked crystal, 14,336 J buffer. Fuel: Complex Ender Rune; returns Stone Chunk. Place the generator directly above its registered Base, with the registered Stabilizer immediately below the Base.
+- Rainbow Reactor: 1,536 J/s nominal, up to 2,304 J/s during thunder, 32,768 J buffer. Fuel: Rainbow Alloy; returns Magnesium Dust. Build a 5x5x5 cube of registered Reinforced Rainbow Glass around the core, leaving the core and two central shaft cells above it out of the glass requirement (122 modules). The entire footprint must stay in one chunk; a redstone signal pauses generation. Glass crafts eight blocks per recipe and uses the native WitherProof handling. The previous four-block column preview is no longer sufficient.
 
-Only two or four loaded block-cache identities are inspected per generation call. Missing, unloaded, removed, disabled or incorrectly ordered modules pause native fuel processing. All locations share the generator's X/Z chunk; the code does not scan entities, force-load chunks, or create repeating tasks. Actual world/cache reconciliation, fuel pause/resume and region safety remain runtime gates. This preview deliberately does not reproduce the original live crystal enhancement, giant Rainbow enclosure, weather bonus or blast-resistant glass. Those are parity tasks, not implemented features. Recipes and rates are provisional.
+The Ender column checks two loaded block-cache identities. The Rainbow enclosure validates at most 122 physical blocks and cached identities, short-circuiting on the first invalid cell and skipping the enclosure scan when no fuel can progress. Passive modules do not require metadata hydration or database reads. Missing, unloaded, removed, disabled or incorrectly ordered modules pause native fuel processing. All locations share the generator's X/Z chunk; the code does not scan entities, force-load chunks, or create repeating tasks. Actual world/cache reconciliation, fuel pause/resume and region safety remain runtime gates. The Ender Crystal Enhancer and Modular Generator Regulator are now implemented. Place an ordinary obsidian block directly above the complete generator column and a live Ender Crystal on that block, then right-click it with the enhancer. One active crystal per generator is supported outside the End; a successful link consumes one enhancer. The bonus requires a progressing fuel tick and enough buffer space. A missing, moved, unowned, dead or mismatched crystal stops the bonus. Associations are stored as an exact entity UUID plus a fresh matching token on both sides, not a display name or a nearby-entity scan. No beam changes or overload explosion are introduced. The full Rainbow enclosure, thunder bonus, redstone pause and native glass explosion protection are implemented; the original multi-crystal/overload behavior and historical conversion remain parity tasks. Recipes and rates are provisional.
 
 ## Creative Endless Generator
 
 `SFUG_ENDLESS_GENERATOR` is registered with no survival crafting recipe and is hidden from the guide by default. The default configuration disables new power production. A server administrator must explicitly set `creative-endless-generator: true` and restart before distributing it. At redstone signal 0 it produces no power; each signal level contributes 256 J/Slimefun tick, up to 3,840 J/tick (nominal 7,680 J/s). The buffer is 3,840 J. Disabling production does not erase an existing stored charge.
 
 World access requires the owning scheduler context and an already loaded chunk. The generator has no repeating task and uses an inert obsidian shell. Modular generation now also verifies the actual physical module material alongside the cached identity, with same-chunk bounds and ownership checks.
+
+## Universal artifact evidence
+
+The exact baseline-compiled `SF_UltimateGenerator3.0.0.jar` passed all five runtime lanes in [run 47589224591](https://github.com/wickidcow/SF_UltimateGen/actions/runs/47589224591), including the scoped private Folia fixture. Its SHA-256 was `5c692564649b39316fe335a98e8cb42150e662051419cd625d5c8dfbc013c34f`. New CI adds Leaf 26.2 using the official Fill v3 default-server metadata, exact filename/URL and SHA-256 validation. Leaf 26.3 is not asserted. A final aggregate job checks the source commit, distribution, installed artifact, core and probe checksums, both native log digests and all six platform receipts; a passing aggregate does not authorize an automatic release or Folia admission.
+
+## Paper-family runtime validation
+
+The 48-item Paper 1.21.11 and Paper 26.3 native network and Doctor suite passed [run 47584741886](https://github.com/wickidcow/SF_UltimateGen/actions/runs/47584741886). The experimental Purpur lane uses the same pinned 26.3 Paper API and the same gameplay suite on Purpur 26.3 build 2646, matching the reviewed Legacy full-stack build pin. CI requires the official build metadata and checksum (SHA-256 if provided, otherwise the official MD5), records its own SHA-256 and checks the actual runtime platform on both boots. This lane is not a compatibility claim until the exact-revision run passes. No Folia support flag is enabled by this change.
+
+## Experimental Folia validation
+
+The Paper/Purpur suite passed on all three lanes in [run 47585424871](https://github.com/wickidcow/SF_UltimateGen/actions/runs/47585424871). A separate experimental lane now boots Folia 26.3 build 3, using the exact SHA-256 pinned by Legacy's native entity-retirement workflow. The production artifact still has no Folia support flag. CI creates a disposable install-only JAR with only its plugin descriptor changed, verifies every other entry is identical, records both SHA-256 values, and never uploads that flagged test copy as a release artifact.
+
+The new Folia probe schedules two distant chunks independently on their region owners, verifies each owner cannot access the other location, tests native long storage, enlarged fuel processing, refinery conservation, modular structure and live crystal association, and checks the completed state on restart. Doctor must defer on regionized execution instead of trying to create an inventory on an unsafe thread. These cases must pass before additional Folia admission work. Full native cross-region energy/cargo, player interactions, thermal reactor behavior, and Rainbow weather checks on Folia remain separate gates. This does not declare production Folia support.
+
+## Native network validation
+
+The dedicated CI-only probe now constructs a separate real EnergyNet using an Energy Regulator, a Glass Electricity Transmitter, Phi storage, a Dragon Breath Generator and a Biomass Extractor. It checks topology discovery beyond the regulator's direct range, distribution of more than 2^31 joules, exact consumer debit/replenishment, fuel-to-network conservation and aggregate charge after a clean restart.
+
+A second fixture uses actual Cargo Manager, Input Node and Output Node blocks with channel configuration to transfer a real Biomass Extractor output to a Biofuel Refinery. It checks a full destination, conservation, canonical metadata and restart inventory state. These cases exercise the native network code in a disposable Paper world; no player placement, real third-party protection integration or regionized platform claim is made. New cases require their exact-revision CI results.
+
+## Slimefun Doctor diagnostics
+
+UltimateGenerators registers a native Legacy `AddonDoctor` provider. Use `/sf doctor addons status` and `/sf doctor addons scan` to check the catalogue. The provider audits expected IDs and ownership, detached native copies from the guide and give factories, canonical recipe output, two-way item similarity, physical stack merging and template immutability. Disabled entries are skipped and counted separately; stack-compatible serialized-byte drift is informational.
+
+Even when an operator runs `/sf doctor addons repair confirm`, this provider reports only and never rewrites player inventories, block records or item templates. No historical migration provider or aliases are registered. The current native test lane checks the provider before/after gameplay and on restart. Regionized or non-owned invocation fails closed pending Folia validation. Existing old items and placed machines require genuine historical fixtures before migration is enabled.
 
 ## English language contract
 
@@ -217,13 +267,13 @@ echo '1be90c31dd69f42c3508e81b5575d38c57cdc12a9aa03923cf4d6774d1dc5f73  .deps/Sl
 gradle clean build
 ```
 
-Use `-PpaperApiVersion=26.3.build.273-stable` for the newer API compilation lane. The 26.3 API build is pinned; the 1.21.11 coordinate remains a snapshot, so compile evidence must record the resolved version, and a production release needs an exact tested server/core pair. The CI artifact is a standalone addon jar, not a shaded copy of Slimefun. A separate native smoke stage boots the pinned published core and exact addon jar twice in an isolated disposable server, checks registration and clean process exit, and preserves the exact server build and SHA-256 receipts plus both logs. It is a startup/restart check only, not a gameplay or migration test.
+Use `-PpaperApiVersion=26.3.build.273-stable` for the newer API compilation lane. The 26.3 API build is pinned; the 1.21.11 coordinate remains a snapshot, so compile evidence must record the resolved version, and a production release needs an exact tested server/core pair. The CI distribution is built once against the 1.21.11 API as `build/libs/SF_UltimateGenerator3.0.X.jar`, using the version in `gradle.properties`. The separate 26.3 source compile check does not publish a JAR. Every native runtime job downloads the same raw artifact and checks its SHA-256 and source commit; the experimental Folia install copy is descriptor-only and never published. The artifact is not a shaded copy of Slimefun. A separate native smoke stage boots the pinned published core and exact addon jar twice in an isolated disposable server, checks registration and clean process exit, and preserves the exact server build and SHA-256 receipts plus both logs. The 38-item revision passed both native startup/restart gates in [run 47522308204](https://github.com/wickidcow/SF_UltimateGen/actions/runs/47522308204). The next CI-only probe exercises the registered provider and ticker methods in a disposable world: Dragon Breath fuel/bottle conservation, full buffer and blocked output handling, biomass refining and canonical output, physical module changes, creative default-off behavior, and long charge/completed inventory persistence across restart. The probe is built as a separate test plugin and is never shipped in the addon JAR. Player placement, guide clicks, actual energy-network/cargo transfer, in-flight persistence and historical migration require separate validation. These new gameplay checks are not claimed as passing until the exact-revision run reports success.
 
 ## Next milestones
 
 1. Validate the implemented diesel and biofuel refinery chains, including canonical outputs, blocked-output, cargo and restart tests.
 2. Validate the implemented battery, capacitor and long-capacity progression; test over-int charging/discharging, restart and third-party consumers. Audit IDs against all maintained addons.
-3. Validate Quantum Solar, Reaction Generator and Thermal Neutron Reactor. Test coolant depletion, explosion events, access-port transfer and output blockage on disposable worlds; audit region ownership. Validate the new modular column previews, then address remaining live crystal and Rainbow structure parity, and validate the creative Endless Generator with bounded work and explicit location ownership.
+3. Validate Quantum Solar, Reaction Generator and Thermal Neutron Reactor. Test coolant depletion, explosion events, access-port transfer and output blockage on disposable worlds; audit region ownership. Validate the new modular column previews, then validate bounded crystal linking and the full Rainbow enclosure and weather/protection cases, and validate the creative Endless Generator with bounded work and explicit location ownership.
 4. Audit historical item IDs, research, block/menu persistence and migration before enabling legacy upgrade support.
 5. Real server tests for guide, fuel consumption, cargo, restart, blocked outputs and energy accounting; Paper/Purpur first, Folia and Leaf only after explicit scheduler/runtime evidence. Do not add to the official addon bundle until validated.
 
@@ -277,3 +327,49 @@ Made for **Slimefun Legacy** · Maintained by **wickidcow** · Built for the com
 [Back to top](#-ultimategenerators)
 
 </div>
+
+### Native thermal and Leaf startup validation
+
+The thermal coolant now uses Legacy's native `CoolantCell` item type so the Reactor Access Port routes it into coolant rather than fuel slots. The non-regionized native probe checks blocked outputs, port-fed uranium, full-buffer pause, 100 real progressing ticks (44,800 J and two coolant cells), a full 2,400-tick native fuel cycle in bounded CI-only batches, exact canonical Neptunium in the access port, and completed fuel/byproduct state on restart. The verified fixture executes every native fuel tick, checks the complete 48-cell coolant debit and 1,075,200 J of emitted energy, and checks the completed result on restart. It accelerates test invocations rather than waiting 1200 wall-clock seconds. Actual reactor explosions remain untested.
+
+Leaf 26.2 build 137's first launch intentionally generates `config/leaf-loader.yml` and exits before Slimefun enables. The downloaded official server digest is now pinned; CI accepts at most one clean, exact QuantumLeaper config-only exit on the first launch and preserves its log separately, then requires both full native gameplay boots. A loader bootstrap alone never satisfies the release evidence gate.
+
+### Six-platform universal verification and expanded Folia fixtures
+
+[Run 47593128942](https://github.com/wickidcow/SF_UltimateGen/actions/runs/47593128942) passed the aggregate six-platform gate, including the pinned Leaf loader lifecycle and native thermal coolant/access-port tests. The single distribution was `SF_UltimateGenerator3.0.0.jar`, SHA-256 `b991aed799a5a1509fccbad724496f57f37a4b8a0e3fc6100f9e9411857b6824`. The subsequent Folia-only test expansion reuses the native electricity and cargo fixtures at two distant independently owned chunks, verifies local network conservation and canonical transport across restart, and adds full Rainbow enclosure, invalid material, full buffer, wrong-owner rejection and shortened final-tick completion on both region owners. These new cases must pass fresh CI. They do not certify transport between distinct regions, complete long-duration reactor behavior, player interaction, or production Folia admission. Legacy v4.1.83's native `Reactor` uses a shared non-concurrent explosion queue and scheduled neighbor checks; thermal operation on Folia remains unverified and must not be admitted on this evidence alone.
+
+### Core reactor safety boundary (Legacy 4.1.83 / 4.1.84 coordination)
+
+On regionized execution, the Thermal Neutron Reactor now deliberately refuses fuel progression, inherited explosion processing, and its reactor-side access-port lookup. The item remains registered with the same ID; persisted inventory and stored charge are retained. This is a temporary fail-closed boundary, not Folia admission. The scoped native Folia fixture requires unchanged fuel, coolant, charge and output across restart in both independent regions. Non-regionized access-port resolution uses loaded cached data, physical identity and owner checks instead of synchronous database lookup or an asynchronous GUI callback. The core must address the inherited Reactor and EnergyNet lifecycle hazards before removing this guard. See `docs/core-reactor-safety-request.md`.
+
+### Remaining fuel-chain validation
+
+The six-platform full thermal-cycle and paused regionized thermal fixture passed [47594154524](https://github.com/wickidcow/SF_UltimateGen/actions/runs/47594154524). The next test-only revision adds shared native biofuel/diesel/heavy-water and three uranium-grade reaction fuel cases on every non-regionized server and both independently owned Folia fixtures. It uses authentic refinery output as generator fuel and checks look-alike rejection, blocked output/start/completion, power starvation, exact consumption/production, full-buffer pause, empty diesel bucket return, canonical quantities and persisted inventories. New exact-source results required. No recipes, rates or historical item identities are changed.
+
+### Fuel-chain checkpoint and solar/storage gates
+
+The native fuel-chain suite passed Paper 1.21.11, 26.2 and 26.3, Purpur 26.3 and both independent Folia regions in [47595316475](https://github.com/wickidcow/SF_UltimateGen/actions/runs/47595316475). Leaf's metadata endpoint returned HTTP 530 before server startup. CI now directly downloads the already reviewed official Leaf 26.2 build 137 URL and SHA-256 from successful runtime receipt 15964286003, retaining strict validation and bounded transient retries. No lane is made optional. Quantum Solar now wraps the native provider with loaded/owned/live identity checks, with no rate, recipe or dimension-setting change. New native cases cover all eight current capacitor capacities, long and legacy-int clamps, stored charge after restart, exposed/shaded solar, day/night/thunder on non-regionized servers, stale block/data rejection and wrong-region refusal. Folia weather is observed rather than changed by region callbacks. Fresh CI required. Historical capacity balance remains an explicit owner decision; no charge or capacity is silently reduced.
+
+### Official addon bundle
+
+The owner requires stable UltimateGenerators releases to join the coordinated Slimefun Legacy addon archive. [Legacy issue #714](https://github.com/wickidcow/Slimefun-Legacy/issues/714) tracks admission after exact-source stable publication and bundle qualification. The bundle must contain the identical official `SF_UltimateGenerator3.0.X.jar` asset, not a separate build or preview. Existing releases remain unchanged. [Run 47604433558](https://github.com/wickidcow/SF_UltimateGen/actions/runs/47604433558) passed all six lanes and universal verification, including solar/storage and all fuel chains. New changes reject wrong live data objects in modular and creative providers, and test every inherited enlarged fuel catalogue, runtime wood/plant tags, actual extra-row consumption, full-buffer pauses, blocked liquid byproducts and persisted inventories across all six lanes. Fresh CI is required; production Folia admission, historical migration, and the stable publication decision remain outstanding.
+
+### Complete modular native fuel cycles
+
+[Run 47609247419](https://github.com/wickidcow/SF_UltimateGen/actions/runs/47609247419) passed all six runtime lanes including expanded native fuel parity and extra-row restart evidence. The next test-only revision completes all 1,200 actual native fuel ticks for the linked Ender and Rainbow generators in small owner-scheduled batches. It replaces the prior shortened Folia Rainbow completion, asserts actual native redstone pause, full fuel/byproduct conservation with blocked outputs, exact per-tick energy and completed inventories and all 122 registered Rainbow modules after restart. The earlier prefix tick assertions remain part of each complete cycle. No production rates or recipes are changed. Tests accelerate the invocation count, not real-time 600-second server behavior; fresh CI is required. Legacy bundle admission remains deferred until stable addon qualification.
+
+### Rainbow redstone compatibility correction
+
+The full modular-cycle run [47611387417](https://github.com/wickidcow/SF_UltimateGen/actions/runs/47611387417) failed before fuel-cycle execution. Retained Paper 26.3, Leaf 26.2 and Folia 26.3 logs report `Native redstone did not reach Rainbow core` with an adjacent real redstone block. Paper's CraftBlock implements `isBlockPowered()` as the direct-signal query and `isBlockIndirectlyPowered()` as the neighbor-signal query. The Rainbow provider now uses the latter, so ordinary weak neighbor power is recognized. The native regression requires an actual unpowered baseline, an adjacent redstone source, five zero-output/no-progress invocations, and an unpowered state after source removal. Full modular fuel cycles and restart checks remain mandatory. The Folia test now records its initial observed weather-dependent output in the complete 1,200-tick accounting instead of reporting a partial total. No compatibility claims until exact new CI passes; no production recipe or capacity change.
+
+### Creative generator qualification
+
+[Run 47663391421](https://github.com/wickidcow/SF_UltimateGen/actions/runs/47663391421) passed the complete modular-cycle/redstone and six-platform universal gates. New CI keeps the original two default-off native boots and adds two isolated boots: explicit Endless Generator opt-in, then restoring the original default-off configuration. The test-only probe verifies the hidden/null recipe contract, real redstone block and intermediate native wire block-data signals, wrong-data and stale-block refusal, foreign-region rejection in Folia fixtures, actual EnergyNet charge conservation over two powered ticks, and retained energy without new production after opt-out. The aggregate evidence gate requires all four complete logs and restored configuration. Intermediate signal fixtures explicitly set native redstone-wire block data; this does not certify arbitrary redstone circuit propagation. No production code, recipe, capacity or default configuration is changed by this test-only work. New CI results required. Legacy bundle inclusion remains deferred until stable qualification.
+
+### Read-only guide and recipe qualification
+
+[Run 47668789214](https://github.com/wickidcow/SF_UltimateGen/actions/runs/47668789214) passed the full four-boot, six-platform creative opt-in/out and universal receipt gate. The next revision extends the existing Addon Doctor with a read-only native guide/recipe audit: registered root and five child groups, exact item membership, hidden creative item/no survival recipe, all enabled declared crafting recipes against the real Enhanced Crafting Table registration, the three machine-only guide recipes and extra biofuel refinery route, missing/disabled ingredients, and cycles within the addon-owned dependency graph. The existing detached canonical item checks remain. Native non-regionized CI adds deliberate temporary missing/hidden guide entries and duplicate native recipe negative controls, restoring the exact registry state in finally. This is registry/recipe evidence, not connected-player GUI clicks, third-party protection, or historical migration. Regionized Doctor execution remains deferred; no item, balance, recipe, or Legacy bundle changes. Fresh CI required.
+
+### Historical installation guard and reproducible build qualification
+
+[Run 47669576950](https://github.com/wickidcow/SF_UltimateGen/actions/runs/47669576950) passed the four-boot six-platform gate with the expanded read-only Doctor recipe/guide audit. The next production revision refuses known original/rewrite installation markers before writing defaults or registering items: original `config.properties`, rewrite plugin/data folder or configuration keys, unknown existing config and unreadable/oversized config. This is a conservative fresh-install guard, not a world scan or migration. Operators must preserve original data and verify their server has no historical world records; do not delete old files merely to bypass the guard. The CI build independently reruns the baseline build and probe compilation with clean outputs, cache disabled and the same resolved offline dependencies, compares both archives byte-for-byte, and distributes only the first verified raw JAR. No additional distributable artifact, no capacity reduction, and no Legacy ZIP admission yet. New exact-source CI required.
