@@ -29,6 +29,26 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
 
     @Override
     public void onEnable() {
+        // Reject known historical installations before writing defaults or registering
+        // any items. This is a detection guard, not proof that an old world is absent.
+        try {
+            var historical = HistoricalInstallGuard.inspect(getDataFolder().toPath());
+            var rewrite = getServer().getPluginManager().getPlugin("UltimateGenerators2");
+            if (!historical.isEmpty() || rewrite != null) {
+                for (String problem : historical) getLogger().severe(problem);
+                if (rewrite != null) getLogger().severe("Historical UltimateGenerators2 plugin is installed.");
+                getLogger().severe("Historical installation detected. UltimateGenerators 3.0.X is not a drop-in migration. "
+                        + "Keep a full backup; no existing data was changed. See the historical compatibility documentation.");
+                getServer().getPluginManager().disablePlugin(this);
+                return;
+            }
+        } catch (java.io.IOException | SecurityException error) {
+            getLogger().log(java.util.logging.Level.SEVERE,
+                    "Could not safely identify existing UltimateGenerators configuration; refusing registration.", error);
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+
         // Check the entire addon catalogue before registering any group or machine menu.
         java.util.List<String> ids = new java.util.ArrayList<>(java.util.List.of(
                 BIOFUEL, BIO_GENERATOR, DRAGON_GENERATOR, NETHER_STAR_GENERATOR,

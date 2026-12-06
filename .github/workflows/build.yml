@@ -82,6 +82,15 @@ jobs:
           PY
           git rev-parse HEAD > ci-inputs/source-commit.txt
           sha256sum dist/*.jar ci-inputs/UltimateGeneratorsRuntimeProbe.jar .deps/Slimefun-Legacy.jar > ci-inputs/SHA256SUMS
+      - name: Independently rebuild the baseline and compare exact bytes
+        run: |
+          set -euo pipefail
+          gradle clean build runtimeProbeJar --no-daemon --offline --no-build-cache --rerun-tasks -PpaperApiVersion=1.21.11-R0.1-SNAPSHOT
+          cmp "dist/${{ steps.stage.outputs.jar_name }}" "build/libs/${{ steps.stage.outputs.jar_name }}"
+          cmp ci-inputs/UltimateGeneratorsRuntimeProbe.jar build/runtime-probe/UltimateGeneratorsRuntimeProbe.jar
+          sha256sum -c ci-inputs/SHA256SUMS
+          printf '%s\n' 'PASS: independently rebuilt baseline JAR and probe are byte-identical.' > ci-inputs/reproducibility.txt
+          cat ci-inputs/reproducibility.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Check modern 26.3 API without publishing another JAR
         run: |
           set -euo pipefail
@@ -166,6 +175,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$(git rev-parse HEAD)" == "$(cat ci-inputs/source-commit.txt)" ]]
+          grep -Fx 'PASS: independently rebuilt baseline JAR and probe are byte-identical.' ci-inputs/reproducibility.txt
           mkdir -p .deps
           curl --fail --location --retry 3 --output .deps/Slimefun-Legacy.jar https://github.com/wickidcow/Slimefun-Legacy/releases/download/v4.1.83/Slimefun-Legacy4.1.83.jar
           sha256sum -c ci-inputs/SHA256SUMS
