@@ -33,7 +33,9 @@ final class IdleFuelProbe {
     private IdleFuelProbe() {}
 
     private static Location at(Location origin, int index) {
-        return origin.clone().add(2 + (index % 3) * 4, 265, 2 + (index / 3) * 4);
+        // Reserve the sky above SolarStorageProbe's panels at origin Y + 255.
+        // Both the main fixture and unrelated data block (+4) stay below that plane.
+        return origin.clone().add(2 + (index % 3) * 4, 245, 2 + (index / 3) * 4);
     }
 
     static void seed(Location origin) {

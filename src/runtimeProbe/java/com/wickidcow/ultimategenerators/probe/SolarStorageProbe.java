@@ -77,7 +77,11 @@ final class SolarStorageProbe {
     }
 
     static void verify(Location origin, boolean testWeather, Location foreign) {
-        check(ready(origin), "Native solar skylight or storage did not finish loading");
+        check(ready(origin), "Native solar skylight or storage did not finish loading: exposed="
+                + exposed(origin).getBlock().getLightFromSky() + ", shaded="
+                + shaded(origin).getBlock().getLightFromSky() + ", exposed column highest Y="
+                + origin.getWorld().getHighestBlockYAt(exposed(origin)) + ", panel Y="
+                + exposed(origin).getBlockY());
         for (int i = 0; i < TIERS.length; i++) {
             Location location = tierAt(origin, i);
             SlimefunBlockData data = StorageCacheUtils.getBlock(location);
