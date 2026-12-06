@@ -849,7 +849,7 @@ public final class RuntimeProbe extends JavaPlugin {
         visible.add(creative);
         try {
             var report = doctor.runDoctor(false);
-            check(report.getIssues() > 0 && report.getRepairedEntries() == 0,
+            check(report.getIssuesFound() > 0 && report.getRepairedEntries() == 0,
                     "Doctor missed a hidden creative guide entry");
         } finally {
             visible.remove(creative);
@@ -862,7 +862,7 @@ public final class RuntimeProbe extends JavaPlugin {
         group.remove(position);
         try {
             var report = doctor.runDoctor(true);
-            check(report.getIssues() > 0 && report.getRepairedEntries() == 0 && !group.contains(pellet),
+            check(report.getIssuesFound() > 0 && report.getRepairedEntries() == 0 && !group.contains(pellet),
                     "Doctor missed a removed guide entry or changed the native registry");
         } finally {
             group.add(position, pellet);
@@ -886,7 +886,7 @@ public final class RuntimeProbe extends JavaPlugin {
         recipes.add(output);
         try {
             var report = doctor.runDoctor(false);
-            check(report.getIssues() > 0 && report.getRepairedEntries() == 0,
+            check(report.getIssuesFound() > 0 && report.getRepairedEntries() == 0,
                     "Doctor missed a duplicate native crafting recipe");
         } finally {
             recipes.remove(size + 1);
