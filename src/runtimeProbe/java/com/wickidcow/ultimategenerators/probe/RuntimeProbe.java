@@ -61,7 +61,7 @@ public final class RuntimeProbe extends JavaPlugin {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof ConsoleCommandSender) || !Boolean.getBoolean("sfug.runtime.probe")
-                || args.length != 1 || !("first".equals(args[0]) || "restart".equals(args[0])) || started) {
+                || args.length != 1 || !java.util.Set.of("first", "restart", "creative-enabled", "creative-disabled").contains(args[0]) || started) {
             return true;
         }
         started = true;
@@ -69,6 +69,10 @@ public final class RuntimeProbe extends JavaPlugin {
         try {
             World world = Objects.requireNonNull(Bukkit.getWorld("smoke-world"), "Disposable world missing");
             check(Bukkit.getOnlinePlayers().isEmpty(), "Probe requires an empty disposable server");
+            if (phase.startsWith("creative-")) {
+                CreativeProbe.start(this, world, phase);
+                return true;
+            }
             if (Slimefun.getSchedulerService().isFolia()) {
                 new FoliaRegionProbe(this).start(world, phase);
                 return true;

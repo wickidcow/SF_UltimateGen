@@ -170,7 +170,7 @@ jobs:
           curl --fail --location --retry 3 --output .deps/Slimefun-Legacy.jar https://github.com/wickidcow/Slimefun-Legacy/releases/download/v4.1.83/Slimefun-Legacy4.1.83.jar
           sha256sum -c ci-inputs/SHA256SUMS
           printf '%s  dist/%s\n' "$ADDON_SHA256" "$ADDON_NAME" | sha256sum -c -
-      - name: Boot the universal addon and published core twice
+      - name: Boot the universal addon twice, then verify creative opt-in and opt-out
         env:
           MINECRAFT_VERSION: ${{ matrix.minecraft }}
           SERVER_BUILD: ${{ matrix.server_build }}

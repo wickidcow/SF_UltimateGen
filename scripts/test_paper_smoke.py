@@ -136,6 +136,15 @@ class PaperSmokeTest(unittest.TestCase):
                              "Creative Endless Generator production: disabled",
                              "Disabling UltimateGenerators v0.1", "Disabling Slimefun v4.1.83"))
         validate_log(healthy)
+        creative_enabled = healthy.replace("production: disabled", "production: enabled")
+        creative_enabled += "\nSFUG_PLATFORM_PROBE paper PASS\nSFUG_NATIVE_PROBE creative-enabled PASS\nSFUG_CREATIVE creative-enabled single PASS"
+        validate_log(creative_enabled, "creative-enabled", "paper")
+        with self.assertRaises(RuntimeError):
+            validate_log(creative_enabled.replace("production: enabled", "production: disabled"),
+                         "creative-enabled", "paper")
+        with self.assertRaises(RuntimeError):
+            validate_log(creative_enabled.replace("SFUG_CREATIVE creative-enabled single PASS", ""),
+                         "creative-enabled", "paper")
         with self.assertRaises(RuntimeError):
             validate_log(healthy, "first")
         validate_log(healthy + "\nSFUG_FUEL_CHAIN first PASS\nSFUG_SOLAR_STORAGE first PASS\nSFUG_EXPANDED_FUEL first PASS\nSFUG_MODULAR_CYCLE first PASS\nSFUG_NETWORK_PROBE PASS\nSFUG_THERMAL_PROBE PASS\nSFUG_NATIVE_PROBE first PASS", "first")

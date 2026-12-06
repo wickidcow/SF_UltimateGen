@@ -6,7 +6,7 @@ import pathlib
 import re
 import zipfile
 
-from paper_smoke import CORE_SHA256, FOLIA_SHA256, LEAF_PIN, LEAF_SHA256, LEAF_URL, digest, validate_log
+from paper_smoke import CORE_SHA256, FOLIA_SHA256, LEAF_PIN, LEAF_SHA256, LEAF_URL, RUNTIME_PHASES, digest, validate_log
 
 EXPECTED_LANES = {
     "paper-1.21.11": ("paper", "1.21.11", None),
@@ -78,15 +78,17 @@ def verify_receipts(source, addon, expected_sha, root):
                     and receipt.get("server_url") == LEAF_URL
                     and receipt.get("pin_evidence") == "47594154524/15964286003",
                     lane + ": pinned Leaf download identity mismatch")
-        for phase in ("first", "restart"):
+        require(receipt.get("creative_config_restored") is True, lane + ": creative configuration not restored")
+        for phase in RUNTIME_PHASES:
             log = directory / f"{phase}.console.log"
             require(receipt.get(f"{phase}_log_sha256") == digest(log), lane + ": altered console evidence")
             validate_log(log.read_text(encoding="utf-8", errors="replace"), phase, software)
         require((directory / "smoke-result.txt").read_text(encoding="utf-8").startswith(
-                f"PASS: two {software} boots,"), lane + ": missing native pass result")
+                f"PASS: four {software} boots,"), lane + ": missing native pass result")
         lanes[lane] = {"server_build": build, "server_sha256": receipt["server_sha256"],
                        "installed_addon_sha256": receipt["installed_addon_sha256"],
-                       "test_only_folia_descriptor": receipt["test_only_folia_descriptor"]}
+                       "test_only_folia_descriptor": receipt["test_only_folia_descriptor"],
+                       "creative_opt_in_out_verified": True}
     return {"status": "PASS", "source_commit": source, "distribution": addon.name,
             "sha256": expected_sha, "core_sha256": CORE_SHA256, "probe_sha256": probe_sha,
             "native_lanes": lanes,

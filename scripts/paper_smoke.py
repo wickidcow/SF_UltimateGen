@@ -215,15 +215,25 @@ def read_log(path):
     return path.read_text(encoding="utf-8", errors="replace")
 
 
+RUNTIME_PHASES = ("first", "restart", "creative-enabled", "creative-disabled")
+
+
 def validate_log(log, phase=None, software=None):
+    creative = phase in ("creative-enabled", "creative-disabled")
+    creative_state = "enabled" if phase == "creative-enabled" else "disabled"
     for expected in ("Done (", "Enabling Slimefun v4.1.83", "Enabling UltimateGenerators v",
-                     EXPECTED_REGISTRATION, "Creative Endless Generator production: disabled",
+                     EXPECTED_REGISTRATION, f"Creative Endless Generator production: {creative_state}",
                      "Disabling UltimateGenerators v", "Disabling Slimefun v"):
         if expected not in log:
             raise RuntimeError("Missing runtime marker: " + expected)
     if phase is not None and f"SFUG_NATIVE_PROBE {phase} PASS" not in log:
         raise RuntimeError("Missing native gameplay result: " + phase)
-    if phase is not None and software != "folia":
+    if creative:
+        labels = ("west", "east") if software == "folia" else ("single",)
+        for label in labels:
+            if f"SFUG_CREATIVE {phase} {label} PASS" not in log:
+                raise RuntimeError(f"Missing creative runtime result: {phase}/{label}")
+    if phase is not None and not creative and software != "folia":
         for category in ("FUEL_CHAIN", "SOLAR_STORAGE", "EXPANDED_FUEL", "MODULAR_CYCLE"):
             if f"SFUG_{category} {phase} PASS" not in log:
                 raise RuntimeError(f"Missing native result: {category}/{phase}")
@@ -233,7 +243,7 @@ def validate_log(log, phase=None, software=None):
                 raise RuntimeError("Missing native gameplay result: " + marker)
     if phase is not None and software is not None and f"SFUG_PLATFORM_PROBE {software} PASS" not in log:
         raise RuntimeError("Missing expected runtime platform result: " + software)
-    if phase is not None and software == "folia":
+    if phase is not None and not creative and software == "folia":
         for island in ("west", "east"):
             for category in ("REGION", "NETWORK", "RAINBOW", "THERMAL_PAUSED", "FUEL_CHAIN", "SOLAR_STORAGE", "EXPANDED_FUEL", "MODULAR_CYCLE"):
                 if f"SFUG_FOLIA_{category} {phase} {island} PASS" not in log:
@@ -244,7 +254,7 @@ def validate_log(log, phase=None, software=None):
         r"\[UltimateGenerators\].*?(?:Registering .* has failed|Missing or foreign item registration)",
         r"/ERROR\].*?\[UltimateGenerators\]",
         r"Exception in server tick loop",
-        r"SFUG_NATIVE_PROBE (?:first|restart) FAIL",
+        r"SFUG_NATIVE_PROBE (?:first|restart|creative-enabled|creative-disabled) FAIL",
         r"Cannot (?:read|write|access|modify).*?(?:region|thread)",
         r"Thread failed main thread check",
         r"TickThread.*?ensureTickThread",
@@ -383,13 +393,35 @@ def main():
     bootstrap_sha = boot(directory, "first", args.software)
     boot(directory, "restart", args.software)
     receipt["leaf_bootstrap_sha256"] = bootstrap_sha
+    # Enable only in this isolated fixture, never in the distributed JAR.
+    config = plugins / "UltimateGenerators" / "config.yml"
+    if not config.is_file() or config.is_symlink():
+        raise RuntimeError("Missing default creative configuration")
+    default_config = config.read_bytes()
+    if re.search(rb"(?m)^creative-endless-generator:\s*false\s*$", default_config) is None:
+        raise RuntimeError("Creative mode is not default-off")
+    enabled_config = re.sub(rb"(?m)^(creative-endless-generator:\s*)false(\s*)$",
+                            rb"\g<1>true\g<2>", default_config)
+    if enabled_config == default_config:
+        raise RuntimeError("Creative opt-in did not change configuration")
+    config.write_bytes(enabled_config)
+    try:
+        boot(directory, "creative-enabled", args.software)
+        if config.read_bytes() != enabled_config:
+            raise RuntimeError("Creative opt-in configuration changed unexpectedly")
+    finally:
+        config.write_bytes(default_config)
+    boot(directory, "creative-disabled", args.software)
+    if config.read_bytes() != default_config:
+        raise RuntimeError("Creative default configuration was not restored")
+    receipt["creative_config_restored"] = True
     if (digest(installed_addon) != installed_sha or digest(args.addon) != receipt["addon_sha256"]
             or digest(plugins / "Slimefun-Legacy.jar") != CORE_SHA256 or digest(args.core) != CORE_SHA256
             or digest(plugins / "UltimateGeneratorsRuntimeProbe.jar") != receipt["probe_sha256"]
             or digest(directory / "paper.jar") != receipt["server_sha256"]):
         raise RuntimeError("A verified runtime artifact changed during testing")
-    receipt["first_log_sha256"] = digest(directory / "first.console.log")
-    receipt["restart_log_sha256"] = digest(directory / "restart.console.log")
+    for phase in RUNTIME_PHASES:
+        receipt[f"{phase}_log_sha256"] = digest(directory / f"{phase}.console.log")
     receipt["completed"] = True
     (directory / "runtime-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     scope = ("Two independently owned regions: native fuel, refinery, storage, modular crystal link, "
@@ -398,7 +430,7 @@ def main():
              if args.software == "folia" else
              "Registered provider/ticker operations, actual native energy/cargo network routing and clean-restart conservation.")
     (directory / "smoke-result.txt").write_text(
-        f"PASS: two {args.software} boots, catalogue registration, native gameplay probes, and clean exit.\n"
+        f"PASS: four {args.software} boots, catalogue registration, native gameplay, creative opt-in/opt-out, and clean exit.\n"
         f"Scope: {scope}\n"
         "Not tested: player placement/crafting, third-party cargo/protection, in-flight persistence, historical migration.\n", encoding="utf-8")
     print((directory / "smoke-result.txt").read_text(), end="")
