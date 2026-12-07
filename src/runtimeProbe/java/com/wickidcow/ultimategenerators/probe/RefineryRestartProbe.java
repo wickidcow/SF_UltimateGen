@@ -48,7 +48,41 @@ final class RefineryRestartProbe {
             BlockMenu menu = menu(data);
             menu.replaceExistingItem(19, input(i));
             machine.setCharge(location, (long) RATES[i] * 5, (ASlimefunDataContainer) data);
+            long startingCharge = machine.getChargeLong(location, (ASlimefunDataContainer) data);
+            // The core ticker is callable with stale or mismatched context.
+            // A rejected invocation must not create work or debit charge.
+            machine.getBlockTicker().tick(location.getBlock(), item(PRODUCTS[i]), data);
+            machine.getBlockTicker().tick(location.getBlock(), machine, (SlimefunBlockData) null);
+            data.setPendingRemove(true);
+            try {
+                tick(machine, location, data);
+            } finally {
+                data.setPendingRemove(false);
+            }
+            check(machine.getMachineProcessor().getOperation(location) == null
+                    && machine.getChargeLong(location, (ASlimefunDataContainer) data) == startingCharge
+                    && sameInput(menu, i), IDS[i] + ": invalid ticker context started refinery");
+            if (i > 0) {
+                var foreign = StorageCacheUtils.getBlock(at(origin, i - 1));
+                check(foreign != null, "Missing adjacent refinery fixture");
+                tick(machine, location, foreign);
+                check(machine.getMachineProcessor().getOperation(location) == null
+                        && machine.getChargeLong(location, (ASlimefunDataContainer) data) == startingCharge
+                        && sameInput(menu, i), IDS[i] + ": foreign ticker context started refinery");
+            }
             tick(machine, location, data);
+            var started = machine.getMachineProcessor().getOperation(location);
+            check(started != null && started.getProgress() == 0, IDS[i] + ": valid native start failed");
+            machine.getBlockTicker().tick(location.getBlock(), item(PRODUCTS[i]), data);
+            data.setPendingRemove(true);
+            try {
+                tick(machine, location, data);
+            } finally {
+                data.setPendingRemove(false);
+            }
+            check(started.getProgress() == 0
+                    && machine.getChargeLong(location, (ASlimefunDataContainer) data) == startingCharge
+                    && sameInput(menu, i), IDS[i] + ": invalid ticker context progressed refinery");
             for (int n = 0; n < 3; n++) tick(machine, location, data);
             var operation = machine.getMachineProcessor().getOperation(location);
             check(operation != null && operation.getProgress() == 3

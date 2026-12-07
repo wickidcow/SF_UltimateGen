@@ -1,6 +1,9 @@
 package com.wickidcow.ultimategenerators;
 
+import com.xzavier0722.mc.plugin.slimefun4.storage.controller.SlimefunBlockData;
+import com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils;
 import io.github.thebusybiscuit.slimefun4.api.items.ItemGroup;
+import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
 import io.github.thebusybiscuit.slimefun4.core.attributes.RecipeDisplayItem;
@@ -10,7 +13,9 @@ import io.github.thebusybiscuit.slimefun4.implementation.operations.CraftingOper
 import me.mrCookieSlime.Slimefun.Objects.SlimefunItem.abstractItems.MachineRecipe;
 import me.mrCookieSlime.Slimefun.api.inventory.BlockMenu;
 import me.mrCookieSlime.Slimefun.Objects.SlimefunItem.abstractItems.AContainer;
+import me.mrCookieSlime.Slimefun.Objects.handlers.BlockTicker;
 import org.bukkit.Material;
+import org.bukkit.block.Block;
 import org.bukkit.inventory.ItemStack;
 
 /**
@@ -34,6 +39,51 @@ final class FuelRefinery extends AContainer implements RecipeDisplayItem {
         setCapacity(capacity);
         setEnergyConsumption(consumption);
         setProcessingSpeed(1);
+    }
+
+    @Override
+    public void preRegister() {
+        super.preRegister();
+        // Wrap the native ticker, retaining its operation context and scheduling
+        // policy. The handler has the same identifier; no extra ticker is registered.
+        BlockTicker nativeTicker = getBlockTicker();
+        addItemHandler(new BlockTicker() {
+            @Override
+            public boolean isSynchronized() {
+                return nativeTicker.isSynchronized();
+            }
+
+            @Override
+            public void uniqueTick() {
+                nativeTicker.uniqueTick();
+            }
+
+            @Override
+            public void tick(Block block, SlimefunItem item, SlimefunBlockData data) {
+                if (item != FuelRefinery.this || !isLiveTick(block, data)) {
+                    return;
+                }
+                nativeTicker.tick(block, item, data);
+            }
+        });
+    }
+
+    private boolean isLiveTick(Block block, SlimefunBlockData data) {
+        if (block == null || data == null || !data.isDataLoaded()
+                || data.isPendingRemove() || !getId().equals(data.getSfId())
+                || data.getBlockMenu() == null) {
+            return false;
+        }
+        var location = data.getLocation();
+        var scheduler = Slimefun.getSchedulerService();
+        // Native AContainer ticks may run asynchronously on non-regionized
+        // servers. Do not require the main thread there or add world-state reads.
+        return (!scheduler.isFolia() || scheduler.isOwnedByCurrentRegion(location))
+                && block.getWorld() == location.getWorld()
+                && block.getX() == location.getBlockX()
+                && block.getY() == location.getBlockY()
+                && block.getZ() == location.getBlockZ()
+                && StorageCacheUtils.getBlock(location) == data;
     }
 
     @Override

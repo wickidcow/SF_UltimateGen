@@ -72,6 +72,30 @@ final class ReplacementProbe {
         check(consumer.getMachineProcessor().getOperation(refinery) == null
                 && emptySlots(freshRefinery, REFINERY_OUTPUT), "Replacement refinery inherited old work");
         freshRefinery.replaceExistingItem(20, new ItemStack(Material.DRIED_KELP_BLOCK, 8));
+        // Deliberately seed a detached old inventory to exercise a stale ticker
+        // even if native removal left it empty/locked. These are test-only items,
+        // never player drops or replacement-machine contents.
+        refineryMenu.toInventory().setItem(19, new ItemStack(Material.DRIED_KELP_BLOCK, 4));
+        try {
+            tick(consumer, refinery, oldRefinery);
+            check(consumer.getMachineProcessor().getOperation(refinery) == null
+                    && amount(freshRefinery, 20) == 8
+                    && emptySlots(freshRefinery, REFINERY_OUTPUT)
+                    && consumer.getChargeLong(refinery, (ASlimefunDataContainer) newRefinery) == 0,
+                    "Stale refinery ticker started replacement operation");
+            tick(consumer, refinery, newRefinery);
+            var current = consumer.getMachineProcessor().getOperation(refinery);
+            check(current != null && current.getProgress() == 0,
+                    "Live replacement refinery did not start native operation");
+            tick(consumer, refinery, oldRefinery);
+            check(consumer.getMachineProcessor().getOperation(refinery) == current
+                    && current.getProgress() == 0 && amount(freshRefinery, 20) == 8
+                    && consumer.getChargeLong(refinery, (ASlimefunDataContainer) newRefinery) == 0,
+                    "Stale refinery ticker changed replacement operation");
+            consumer.getMachineProcessor().endOperation(refinery);
+        } finally {
+            refineryMenu.toInventory().setItem(19, null);
+        }
         newRefinery.setData(MARKER, "new-refinery");
 
         SlimefunBlockData oldLava = place(lava, LAVA);
