@@ -3,7 +3,11 @@ package com.wickidcow.ultimategenerators.probe;
 import com.xzavier0722.mc.plugin.slimefun4.storage.controller.SlimefunBlockData;
 import com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
+import io.github.thebusybiscuit.slimefun4.api.player.PlayerProfile;
+import io.github.thebusybiscuit.slimefun4.api.researches.Research;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 import me.mrCookieSlime.CSCoreLibPlugin.general.Inventory.ChestMenu.MenuClickHandler;
 import me.mrCookieSlime.CSCoreLibPlugin.general.Inventory.ClickAction;
@@ -39,14 +43,26 @@ final class ConnectedReactorMenuProbe {
         String oldReactorPermission = permissions.getPermission(reactor).orElse(null);
         String oldPortPermission = permissions.getPermission(portItem).orElse(null);
         var attachment = player.addAttachment(plugin);
+        PlayerProfile profile = PlayerProfile.find(player).orElseThrow();
+        Map<Research, Boolean> originalResearch = new LinkedHashMap<>();
         try {
             Slimefun.getDatabaseManager().getBlockDataController().getChunkData(chunk);
             permissions.setPermission(reactor, "sfug.fixture.reactor");
             permissions.setPermission(portItem, "sfug.fixture.port");
             attachment.setPermission("sfug.fixture.reactor", true);
             attachment.setPermission("sfug.fixture.port", true);
-            check(reactor.canUse(player, false) && portItem.canUse(player, false),
-                    "Reactor menu permission positive control failed");
+            // Native canUse also requires research. The core access port has
+            // research in a fresh profile, unlike most addon-owned items.
+            for (SlimefunItem target : new SlimefunItem[] {reactor, portItem}) {
+                Research research = target.getResearch();
+                if (research != null) {
+                    originalResearch.putIfAbsent(research, profile.hasUnlocked(research));
+                    profile.setResearched(research, true);
+                }
+                check(target.canUse(player, false), "Reactor menu positive control failed for "
+                        + target.getId() + "; permission=" + permissions.hasPermission(player, target)
+                        + "; researched=" + (research == null || profile.hasUnlocked(research)));
+            }
 
             SlimefunBlockData data = place(location, reactor);
             BlockMenu menu = Objects.requireNonNull(data.getBlockMenu());
@@ -72,6 +88,18 @@ final class ConnectedReactorMenuProbe {
             click(handler(menu, PORT_SLOT), player, menu, PORT_SLOT);
             check(viewing(player, menu), "Port permission denial was bypassed");
             attachment.setPermission("sfug.fixture.port", true);
+
+            Research portResearch = Objects.requireNonNull(portItem.getResearch(),
+                    "Native access port research fixture missing");
+            profile.setResearched(portResearch, false);
+            try {
+                check(!portItem.canUse(player, false), "Port research denial control ineffective");
+                click(handler(menu, PORT_SLOT), player, menu, PORT_SLOT);
+                check(viewing(player, menu), "Unresearched port navigation was allowed");
+            } finally {
+                profile.setResearched(portResearch, true);
+            }
+            check(portItem.canUse(player, false), "Restored port research did not permit use");
 
             attachment.setPermission("sfug.fixture.reactor", false);
             check(!reactor.canUse(player, false), "Reactor permission denial control ineffective");
@@ -119,6 +147,7 @@ final class ConnectedReactorMenuProbe {
                     "Valid port navigation or cache identity was lost");
             plugin.getLogger().info("SFUG_CONNECTED_REACTOR_MENU PASS");
         } finally {
+            originalResearch.forEach(profile::setResearched);
             permissions.setPermission(reactor, oldReactorPermission);
             permissions.setPermission(portItem, oldPortPermission);
             player.removeAttachment(attachment);
