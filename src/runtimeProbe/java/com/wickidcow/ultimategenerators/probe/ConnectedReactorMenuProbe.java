@@ -1,0 +1,162 @@
+package com.wickidcow.ultimategenerators.probe;
+
+import com.xzavier0722.mc.plugin.slimefun4.storage.controller.SlimefunBlockData;
+import com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils;
+import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
+import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
+import java.util.Objects;
+import me.mrCookieSlime.CSCoreLibPlugin.general.Inventory.ChestMenu.MenuClickHandler;
+import me.mrCookieSlime.CSCoreLibPlugin.general.Inventory.ClickAction;
+import me.mrCookieSlime.Slimefun.api.inventory.BlockMenu;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+
+/** Actual menu callbacks with a connected player; no packet-click/protection-plugin claim. */
+final class ConnectedReactorMenuProbe {
+    private static final String REACTOR = "SFUG_THERMAL_NEUTRON_REACTOR";
+    private static final String PORT = "REACTOR_ACCESS_PORT";
+    private static final String MODE = "reactor-mode";
+    private static final int MODE_SLOT = 4;
+    private static final int PORT_SLOT = 49;
+
+    private ConnectedReactorMenuProbe() {}
+
+    static void run(JavaPlugin plugin, Player player) {
+        check(Bukkit.isPrimaryThread() && player.isOnline()
+                && !Slimefun.getSchedulerService().isFolia(), "Invalid reactor menu fixture context");
+        int x = ((player.getLocation().getBlockX() >> 4) << 4) + 4;
+        int z = ((player.getLocation().getBlockZ() >> 4) << 4) + 4;
+        var location = new Location(player.getWorld(), x, 120, z);
+        var portLocation = location.clone().add(0, 3, 0);
+        var chunk = location.getChunk();
+        boolean ticket = chunk.addPluginChunkTicket(plugin);
+        var reactor = item(REACTOR);
+        var portItem = item(PORT);
+        var permissions = Slimefun.getPermissionsService();
+        String oldReactorPermission = permissions.getPermission(reactor).orElse(null);
+        String oldPortPermission = permissions.getPermission(portItem).orElse(null);
+        var attachment = player.addAttachment(plugin);
+        try {
+            Slimefun.getDatabaseManager().getBlockDataController().getChunkData(chunk);
+            permissions.setPermission(reactor, "sfug.fixture.reactor");
+            permissions.setPermission(portItem, "sfug.fixture.port");
+            attachment.setPermission("sfug.fixture.reactor", true);
+            attachment.setPermission("sfug.fixture.port", true);
+            check(reactor.canUse(player, false) && portItem.canUse(player, false),
+                    "Reactor menu permission positive control failed");
+
+            SlimefunBlockData data = place(location, reactor);
+            BlockMenu menu = Objects.requireNonNull(data.getBlockMenu());
+            menu.open(player);
+            check(viewing(player, menu), "Live reactor menu did not open");
+            check("generator".equals(data.getData(MODE)), "Unexpected initial reactor mode");
+            MenuClickHandler disconnected = handler(menu, PORT_SLOT);
+            click(disconnected, player, menu, PORT_SLOT);
+            check(viewing(player, menu), "Missing port opened another menu");
+
+            // Create the actual native access port after the disconnected button
+            // was rendered; invoking that old callback must resolve it afresh.
+            SlimefunBlockData portData = place(portLocation, portItem);
+            BlockMenu port = Objects.requireNonNull(portData.getBlockMenu());
+            check(menu.canOpen(location.getBlock(), player) && port.canOpen(portLocation.getBlock(), player),
+                    "Reactor native menu protection positive control failed");
+            click(disconnected, player, menu, PORT_SLOT);
+            check(viewing(player, port), "Previously disconnected callback failed to discover the live port");
+
+            menu.open(player);
+            attachment.setPermission("sfug.fixture.port", false);
+            check(!portItem.canUse(player, false), "Port permission denial control ineffective");
+            click(handler(menu, PORT_SLOT), player, menu, PORT_SLOT);
+            check(viewing(player, menu), "Port permission denial was bypassed");
+            attachment.setPermission("sfug.fixture.port", true);
+
+            attachment.setPermission("sfug.fixture.reactor", false);
+            check(!reactor.canUse(player, false), "Reactor permission denial control ineffective");
+            click(handler(menu, MODE_SLOT), player, menu, MODE_SLOT);
+            click(handler(menu, PORT_SLOT), player, menu, PORT_SLOT);
+            check("generator".equals(data.getData(MODE)) && viewing(player, menu),
+                    "Reactor permission denial allowed a mode change or port navigation");
+            attachment.setPermission("sfug.fixture.reactor", true);
+            click(handler(menu, MODE_SLOT), player, menu, MODE_SLOT);
+            check("production".equals(data.getData(MODE)), "Authorized mode change failed");
+            click(handler(menu, MODE_SLOT), player, menu, MODE_SLOT);
+            check("generator".equals(data.getData(MODE)), "Authorized mode reset failed");
+
+            MenuClickHandler connected = handler(menu, PORT_SLOT);
+            Material physical = portLocation.getBlock().getType();
+            portLocation.getBlock().setType(Material.STONE, false);
+            try {
+                click(connected, player, menu, PORT_SLOT);
+                check(viewing(player, menu), "Stale physical access port opened");
+            } finally {
+                portLocation.getBlock().setType(physical, false);
+            }
+            portData.setPendingRemove(true);
+            try {
+                click(connected, player, menu, PORT_SLOT);
+                check(viewing(player, menu), "Pending-removal port opened");
+            } finally {
+                portData.setPendingRemove(false);
+            }
+            data.setPendingRemove(true);
+            try {
+                click(handler(menu, MODE_SLOT), player, menu, MODE_SLOT);
+                click(connected, player, menu, PORT_SLOT);
+                check("generator".equals(data.getData(MODE)) && viewing(player, menu),
+                        "Retiring reactor allowed a mode change or port navigation");
+            } finally {
+                data.setPendingRemove(false);
+            }
+
+            // The same captured callback is still safe once the actual port
+            // becomes valid again; no new inventory or fuel is manufactured.
+            click(connected, player, menu, PORT_SLOT);
+            check(viewing(player, port) && StorageCacheUtils.getBlock(location) == data
+                    && StorageCacheUtils.getBlock(portLocation) == portData,
+                    "Valid port navigation or cache identity was lost");
+            plugin.getLogger().info("SFUG_CONNECTED_REACTOR_MENU PASS");
+        } finally {
+            permissions.setPermission(reactor, oldReactorPermission);
+            permissions.setPermission(portItem, oldPortPermission);
+            player.removeAttachment(attachment);
+            player.closeInventory();
+            // Retain the empty native fixtures in the disposable server; no
+            // unrelated same-coordinate deletion race is introduced here.
+            if (ticket) chunk.removePluginChunkTicket(plugin);
+        }
+    }
+
+    private static void click(MenuClickHandler handler, Player player, BlockMenu menu, int slot) {
+        check(!handler.onClick(player, slot, menu.getItemInSlot(slot), new ClickAction(false, false)),
+                "Control handler allowed its decorative item to be taken");
+    }
+
+    private static MenuClickHandler handler(BlockMenu menu, int slot) {
+        return Objects.requireNonNull(menu.getMenuClickHandler(slot), "Missing reactor control " + slot);
+    }
+
+    private static boolean viewing(Player player, BlockMenu menu) {
+        return player.getOpenInventory().getTopInventory().equals(menu.toInventory());
+    }
+
+    private static SlimefunBlockData place(Location location, SlimefunItem item) {
+        check(Slimefun.getSchedulerService().isOwnedByCurrentRegion(location)
+                && location.getBlock().getType().isAir() && StorageCacheUtils.getBlock(location) == null,
+                "Reactor menu fixture occupied or not owned");
+        location.getBlock().setType(item.getItem().getType(), false);
+        return Slimefun.getDatabaseManager().getBlockDataController().createBlock(location, item.getId());
+    }
+
+    private static SlimefunItem item(String id) {
+        SlimefunItem item = SlimefunItem.getById(id);
+        check(item != null && !item.isDisabled(), "Missing " + id);
+        return item;
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) throw new IllegalStateException(message);
+    }
+}

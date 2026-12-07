@@ -10,14 +10,20 @@ import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
 import io.github.thebusybiscuit.slimefun4.implementation.SlimefunItems;
 import io.github.thebusybiscuit.slimefun4.implementation.items.electric.reactors.Reactor;
+import io.github.thebusybiscuit.slimefun4.implementation.items.electric.reactors.ReactorMode;
 import java.util.Objects;
 import me.mrCookieSlime.Slimefun.Objects.SlimefunItem.abstractItems.MachineFuel;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 /** Native reactor mechanics, including coolant consumption, access port and explosion checks. */
 final class ThermalNeutronReactor extends Reactor {
+    private static final String MODE_KEY = "reactor-mode";
+    private static final int MODE_SLOT = 4;
+    private static final int PORT_SLOT = 49;
     private final ItemStack coolant;
 
     ThermalNeutronReactor(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe, ItemStack coolant) {
@@ -74,25 +80,98 @@ final class ThermalNeutronReactor extends Reactor {
     }
 
     private boolean liveOwned(Location location, ASlimefunDataContainer data) {
+        return !Slimefun.getSchedulerService().isFolia() && liveReactor(location, data);
+    }
+
+    private boolean liveReactor(Location location, ASlimefunDataContainer data) {
         var scheduler = Slimefun.getSchedulerService();
-        if (scheduler.isFolia() || data == null || data.isPendingRemove() || !data.isDataLoaded()
+        if (location == null || data == null || data.isPendingRemove() || !data.isDataLoaded()
                 || !getId().equals(data.getSfId()) || !scheduler.isOwnedByCurrentRegion(location)) {
             return false;
         }
         var world = location.getWorld();
-        return world != null && world.isChunkLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4)
+        return world != null && location.getBlockY() >= world.getMinHeight()
+                && location.getBlockY() < world.getMaxHeight()
+                && world.isChunkLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4)
                 && StorageCacheUtils.getBlock(location) == data
                 && location.getBlock().getType() == getItem().getType();
     }
 
     @Override
+    protected void updateInventory(BlockMenu menu, Block block) {
+        // Retain native item rendering and mode descriptions. Replace its two
+        // navigation callbacks, which otherwise capture an old Block/port menu.
+        super.updateInventory(menu, block);
+        Location location = block.getLocation();
+        menu.addMenuClickHandler(MODE_SLOT, (player, slot, item, action) -> {
+            if (!canUseLiveMenu(player, location, menu)) {
+                return false;
+            }
+            var live = StorageCacheUtils.getBlock(location);
+            if (live == null || live.getBlockMenu() != menu || live.isPendingRemove()) {
+                return false;
+            }
+            ReactorMode next = getReactorMode(location) == ReactorMode.GENERATOR
+                    ? ReactorMode.PRODUCTION : ReactorMode.GENERATOR;
+            live.setData(MODE_KEY, next.toString());
+            updateInventory(menu, location.getBlock());
+            return false;
+        });
+        menu.addMenuClickHandler(PORT_SLOT, (player, slot, item, action) -> {
+            if (!canUseLiveMenu(player, location, menu)) {
+                return false;
+            }
+            // Resolve on each click. Even a previously disconnected button can
+            // discover a newly placed port; an old menu is never opened.
+            BlockMenu port = getAccessPort(menu, location);
+            if (port != null && canOpenPort(player, port)
+                    && getAccessPort(menu, location) == port && canUseLiveMenu(player, location, menu)) {
+                port.open(player);
+            }
+            updateInventory(menu, location.getBlock());
+            return false;
+        });
+    }
+
+    private boolean canUseLiveMenu(Player player, Location location, BlockMenu menu) {
+        var scheduler = Slimefun.getSchedulerService();
+        if (player == null || !scheduler.isOwnedByCurrentRegion(player)
+                || !player.isOnline() || !player.isValid() || !scheduler.isOwnedByCurrentRegion(location)
+                || menu.locked()) {
+            return false;
+        }
+        var live = StorageCacheUtils.getBlock(location);
+        if (!liveReactor(location, live) || live.getBlockMenu() != menu) {
+            return false;
+        }
+        try {
+            return canUse(player, false) && menu.canOpen(location.getBlock(), player);
+        } catch (RuntimeException | LinkageError failure) {
+            return false;
+        }
+    }
+
+    private boolean canOpenPort(Player player, BlockMenu port) {
+        SlimefunItem item = SlimefunItem.getById(SlimefunItems.REACTOR_ACCESS_PORT.getItemId());
+        if (item == null || item.isDisabled() || port.locked()) {
+            return false;
+        }
+        try {
+            return item.canUse(player, false) && port.canOpen(port.getBlock(), player);
+        } catch (RuntimeException | LinkageError failure) {
+            return false;
+        }
+    }
+
+    @Override
     protected BlockMenu getAccessPort(BlockMenu menu, Location location) {
         var scheduler = Slimefun.getSchedulerService();
-        if (scheduler.isFolia() || !scheduler.isOwnedByCurrentRegion(location)) {
+        if (location == null || scheduler.isFolia() || !scheduler.isOwnedByCurrentRegion(location)) {
             return null;
         }
         var world = location.getWorld();
-        if (world == null || location.getBlockY() + 3 >= world.getMaxHeight()
+        if (world == null || location.getBlockY() < world.getMinHeight()
+                || (long) location.getBlockY() + 3 >= world.getMaxHeight()
                 || !world.isChunkLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4)) {
             return null;
         }
@@ -113,7 +192,8 @@ final class ThermalNeutronReactor extends Reactor {
             StorageCacheUtils.requestLoad(port);
             return null;
         }
-        return port.getBlockMenu();
+        BlockMenu liveMenu = port.getBlockMenu();
+        return liveMenu == null || liveMenu.locked() ? null : liveMenu;
     }
 
     @Override
