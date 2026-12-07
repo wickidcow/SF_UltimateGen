@@ -2,20 +2,20 @@
   "scope": "diagnostic-only-reviewed-core",
   "core": {
     "repository": "wickidcow/Slimefun-Legacy",
-    "source": "292700945a5695c9a6d841b5fede19c0d4f437fa",
-    "run_id": 47730497581,
-    "artifact_id": 16021008179,
+    "source": "69ca7c9472ab4224e6439e952642b6932ca7ef3d",
+    "run_id": 47742204680,
+    "artifact_id": 16027135021,
     "name": "Slimefun-Legacy4.1.83.jar",
-    "size": 8950054,
-    "sha256": "a0c24b687d6676bc7cfbe489f153029d30791157c706034ee1fb95fc6ace75b4",
+    "size": 8950800,
+    "sha256": "995170d179c5e06859cd4b55c7059bcf5d8d2a99a9f368a21dc45fa30ee604aa",
     "descriptor_version": "4.1.83",
     "provenance": {
       "event": "pull_request",
       "branch": "fix/v84-block-record-queue-boundaries",
       "pull_request": 730,
-      "head_source": "89dd3f37551d14f8ef8b47baf62448b5a49edc35",
+      "head_source": "ea390922b8cd9241b9dd116a337245149cea2a08",
       "base_source": "426d9a6bcd9f2085c0483ff8880ec8819e602b4a",
-      "tree": "36d707e8cb03c9060b91aee79622bdafbf074157",
+      "tree": "62e1395345d7fc8f67c72c242aa16895877400dd",
       "repository_id": 1309316921
     }
   },
