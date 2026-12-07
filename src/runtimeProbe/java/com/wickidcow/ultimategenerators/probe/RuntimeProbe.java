@@ -59,6 +59,13 @@ public final class RuntimeProbe extends JavaPlugin {
     private boolean started;
 
     @Override
+    public void onEnable() {
+        if (Boolean.getBoolean("sfug.connected.craft.probe")) {
+            Bukkit.getPluginManager().registerEvents(new ConnectedCraftProbe(this), this);
+        }
+    }
+
+    @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof ConsoleCommandSender) || !Boolean.getBoolean("sfug.runtime.probe")
                 || args.length != 1 || !java.util.Set.of("first", "restart", "creative-enabled", "creative-disabled").contains(args[0]) || started) {

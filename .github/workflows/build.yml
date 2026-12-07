@@ -223,9 +223,58 @@ jobs:
           retention-days: 14
           include-hidden-files: true
 
+  connected:
+    name: Connected player guide and native crafting (Paper 1.21.11)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.build.outputs.jar_name }}
+          path: dist/
+      - uses: actions/download-artifact@v8
+        with:
+          name: ci-only-runtime-inputs
+          path: ci-inputs/
+      - name: Install reviewed pinned test client
+        working-directory: scripts/connected-client
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify inputs and exercise real connected player
+        env:
+          ADDON_NAME: ${{ needs.build.outputs.jar_name }}
+          ADDON_SHA256: ${{ needs.build.outputs.addon_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$(cat ci-inputs/source-commit.txt)" ]]
+          mkdir -p .deps
+          curl --fail --location --retry 3 --output .deps/Slimefun-Legacy.jar https://github.com/wickidcow/Slimefun-Legacy/releases/download/v4.1.83/Slimefun-Legacy4.1.83.jar
+          sha256sum -c ci-inputs/SHA256SUMS
+          python3 scripts/connected_craft.py --source "$(git rev-parse HEAD)" \
+            --core .deps/Slimefun-Legacy.jar --addon "dist/$ADDON_NAME" --addon-sha "$ADDON_SHA256" \
+            --probe ci-inputs/UltimateGeneratorsRuntimeProbe.jar --work build/connected-craft
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: connected-craft-evidence
+          path: |
+            build/connected-craft/*.console.log
+            build/connected-craft/connected-receipt.json
+          if-no-files-found: warn
+
   verify:
     name: Verify universal artifact and all native receipts
-    needs: [build, native]
+    needs: [build, native, connected]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -239,6 +288,10 @@ jobs:
           pattern: native-smoke-*
           path: receipts/
           merge-multiple: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: connected-craft-evidence
+          path: connected-evidence/
       - name: Validate exact source, server identity, native logs and shared artifact
         env:
           JAR_NAME: ${{ needs.build.outputs.jar_name }}
@@ -247,7 +300,7 @@ jobs:
           set -euo pipefail
           python3 scripts/verify_universal_receipts.py \
             --source "$(git rev-parse HEAD)" --addon "dist/$JAR_NAME" \
-            --sha256 "$JAR_SHA256" --receipts receipts/ \
+            --sha256 "$JAR_SHA256" --receipts receipts/ --connected connected-evidence/ \
             --output universal-verification.json
           cat universal-verification.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7

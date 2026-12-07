@@ -7,6 +7,7 @@ import re
 import zipfile
 
 from storage_audit import verify_storage_evidence
+from connected_craft import verify_connected_receipt
 from paper_smoke import CORE_SHA256, CORE_VERSION, FOLIA_SHA256, LEAF_PIN, LEAF_SHA256, LEAF_URL, RUNTIME_PHASES, digest, validate_log
 
 EXPECTED_LANES = {
@@ -109,8 +110,10 @@ def main():
     parser.add_argument("--sha256", required=True)
     parser.add_argument("--receipts", type=pathlib.Path, required=True)
     parser.add_argument("--output", type=pathlib.Path, required=True)
+    parser.add_argument("--connected", type=pathlib.Path, required=True)
     args = parser.parse_args()
     result = verify_receipts(args.source, args.addon, args.sha256, args.receipts)
+    result["connected_player"] = verify_connected_receipt(args.connected, args.source, args.sha256, result["probe_sha256"])
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
 
 
