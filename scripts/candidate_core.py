@@ -57,7 +57,8 @@ def validate_lock(lock):
                 "Invalid internal artifact digest")
     for key in ("probe_artifact_id", "verification_artifact_id"):
         require(type(addon.get(key)) is int and addon[key] > 0, "Invalid internal artifact ID")
-    require(set(lock.get("lanes", {})) == {"paper-1.21.11", "paper-26.3", "folia-26.3"},
+    require(set(lock.get("lanes", {})) == {"paper-1.21.11", "paper-26.2", "paper-26.3",
+                                           "purpur-26.3", "folia-26.3", "leaf-26.2"},
             "Incomplete reviewed diagnostic lanes")
     for name, lane in lock["lanes"].items():
         software, minecraft = name.split("-", 1)

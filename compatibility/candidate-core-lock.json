@@ -2,20 +2,20 @@
   "scope": "diagnostic-only-reviewed-core",
   "core": {
     "repository": "wickidcow/Slimefun-Legacy",
-    "source": "9df1c00c2e2a69c3dba78500b296faddad0ce26b",
-    "run_id": 47746018320,
-    "artifact_id": 16027554105,
+    "source": "92ff77c8a5ddd0edfa429d6e00e4abb00bae2479",
+    "run_id": 47747162425,
+    "artifact_id": 16027898783,
     "name": "Slimefun-Legacy4.1.83.jar",
-    "size": 8950938,
-    "sha256": "30538842bda94a22c11590abbd15d0c78957b6bc065438274075d70f68524655",
+    "size": 8951074,
+    "sha256": "9243015c0e14a721cd53290f8ca4b1f4035ea78a825781537c99d63c282ce40a",
     "descriptor_version": "4.1.83",
     "provenance": {
       "event": "pull_request",
       "branch": "fix/v84-block-record-queue-boundaries",
       "pull_request": 730,
-      "head_source": "d17b690c1ce99381fdae48b0923888f9c3b09670",
+      "head_source": "068d581c3d138d58e00cbee398b754dba6f8e60d",
       "base_source": "426d9a6bcd9f2085c0483ff8880ec8819e602b4a",
-      "tree": "edfbd14dd502cce4002a9b3576e9d1330938338e",
+      "tree": "43778c1a68611112837f88520a51422d51329a81",
       "repository_id": 1309316921
     }
   },
@@ -50,6 +50,24 @@
       "minecraft": "26.3",
       "build": 3,
       "sha256": "0c4cc7dd82c40bd1effa8a9c4cacfad55d41b7dc38377900957c961c2952c022"
+    },
+    "paper-26.2": {
+      "software": "paper",
+      "minecraft": "26.2",
+      "build": 135,
+      "sha256": "ef3dbc68b013deafdbbee3bebf1ba351671ebcda94a8f136809b7532d5ba2fe1"
+    },
+    "purpur-26.3": {
+      "software": "purpur",
+      "minecraft": "26.3",
+      "build": 2646,
+      "sha256": "e2ce89ba0b73103fad27ff6df86a8a01d32aea538821bddbdaa9a34048677d40"
+    },
+    "leaf-26.2": {
+      "software": "leaf",
+      "minecraft": "26.2",
+      "build": 137,
+      "sha256": "c8ba76e595a9ae79032bb43d9d08a574940e7f9ef01db93fe3055e205e96e1b1"
     }
   }
 }

@@ -31,6 +31,12 @@ jobs:
             java: '25'
           - lane: folia-26.3
             java: '25'
+          - lane: paper-26.2
+            java: '25'
+          - lane: purpur-26.3
+            java: '25'
+          - lane: leaf-26.2
+            java: '25'
     steps:
       - uses: actions/checkout@v6
         with:

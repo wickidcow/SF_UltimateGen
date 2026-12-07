@@ -32,10 +32,12 @@ class CandidateLockTest(unittest.TestCase):
                 changed["core"][key] = value
                 with self.assertRaises(RuntimeError):
                     validate_lock(changed)
-        changed = copy.deepcopy(original)
-        changed["lanes"].pop("folia-26.3")
-        with self.assertRaises(RuntimeError):
-            validate_lock(changed)
+        for lane in original["lanes"]:
+            with self.subTest(lane=lane):
+                changed = copy.deepcopy(original)
+                changed["lanes"].pop(lane)
+                with self.assertRaises(RuntimeError):
+                    validate_lock(changed)
 
     def test_reviewed_pr_checkout_and_run_provenance(self):
         lock = json.loads(LOCK.read_text())
