@@ -64,6 +64,12 @@ class CandidateLockTest(unittest.TestCase):
                     "parents": [{"sha": provenance["base_source"]},
                                 {"sha": provenance["head_source"]}]}
         verify_core_provenance(lock, run, checkout)
+        # GitHub refreshes the nested PR association after subsequent pushes.
+        advanced = copy.deepcopy(run)
+        advanced["pull_requests"][0]["head"]["sha"] = "e" * 40
+        advanced["pull_requests"][0]["base"]["sha"] = "f" * 40
+        verify_core_provenance(lock, advanced, checkout)
+        # A changed historical run head or checkout still fails below.
         for key, value in (("event", "push"), ("head_sha", core["source"]),
                            ("conclusion", "failure"), ("pull_requests", []),
                            ("head_repository", {"id": 1})):

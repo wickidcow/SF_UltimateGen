@@ -83,10 +83,11 @@ def verify_core_provenance(lock, run, checkout=None):
             and run.get("head_sha") == provenance["head_source"]
             and run.get("repository", {}).get("id") == repo_id
             and run.get("head_repository", {}).get("id") == repo_id, "Unexpected PR build provenance")
+    # The nested pull_requests association reflects the live PR, whose head and
+    # base can advance after the historical run. The immutable run head and
+    # exact merge checkout parents below establish the historical revisions.
     require(any(pr.get("number") == provenance["pull_request"]
-                and pr.get("head", {}).get("sha") == provenance["head_source"]
                 and pr.get("base", {}).get("ref") == "master"
-                and pr.get("base", {}).get("sha") == provenance["base_source"]
                 and pr.get("head", {}).get("ref") == provenance["branch"]
                 and pr.get("head", {}).get("repo", {}).get("id") == repo_id
                 and pr.get("base", {}).get("repo", {}).get("id") == repo_id
