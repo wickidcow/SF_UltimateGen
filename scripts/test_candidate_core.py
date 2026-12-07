@@ -46,27 +46,35 @@ class CandidateLockTest(unittest.TestCase):
             lock["scope"] = "diagnostic-only-reviewed-core"
             provenance = {"event": "pull_request", "branch": "fix/storage-fixture",
                           "pull_request": 123, "head_source": "a" * 40,
-                          "base_source": "b" * 40, "tree": "c" * 40}
+                          "base_source": "b" * 40, "tree": "c" * 40,
+                          "repository_id": 1309316921}
             core["source"] = "d" * 40
             core["provenance"] = provenance
         run = {"id": core["run_id"], "name": "Build Slimefun Legacy", "conclusion": "success",
                "event": "pull_request", "head_branch": provenance["branch"],
                "head_sha": provenance["head_source"],
+               "repository": {"id": provenance["repository_id"]},
+               "head_repository": {"id": provenance["repository_id"]},
                "pull_requests": [{"number": provenance["pull_request"],
-                                  "head": {"sha": provenance["head_source"],
-                                           "repo": {"full_name": core["repository"]}},
+                                  "head": {"ref": provenance["branch"], "sha": provenance["head_source"],
+                                           "repo": {"id": provenance["repository_id"]}},
                                   "base": {"ref": "master", "sha": provenance["base_source"],
-                                           "repo": {"full_name": core["repository"]}}}]}
+                                           "repo": {"id": provenance["repository_id"]}}}]}
         checkout = {"sha": core["source"], "tree": {"sha": provenance["tree"]},
                     "parents": [{"sha": provenance["base_source"]},
                                 {"sha": provenance["head_source"]}]}
         verify_core_provenance(lock, run, checkout)
         for key, value in (("event", "push"), ("head_sha", core["source"]),
-                           ("conclusion", "failure"), ("pull_requests", [])):
+                           ("conclusion", "failure"), ("pull_requests", []),
+                           ("head_repository", {"id": 1})):
             with self.subTest(key=key):
                 wrong = dict(run, **{key: value})
                 with self.assertRaises(RuntimeError):
                     verify_core_provenance(lock, wrong, checkout)
+        wrong_repo = copy.deepcopy(run)
+        wrong_repo["pull_requests"][0]["head"]["repo"]["id"] = 1
+        with self.assertRaises(RuntimeError):
+            verify_core_provenance(lock, wrong_repo, checkout)
         for key, value in (("sha", provenance["head_source"]), ("tree", {"sha": "0" * 40}),
                            ("parents", list(reversed(checkout["parents"])))):
             with self.subTest(key=key):

@@ -39,7 +39,10 @@ def validate_lock(lock):
     if provenance is not None:
         require(lock["scope"] == "diagnostic-only-reviewed-core"
                 and isinstance(provenance, dict)
-                and set(provenance) == {"event", "branch", "pull_request", "head_source", "base_source", "tree"}
+                and set(provenance) == {"event", "branch", "pull_request", "head_source", "base_source", "tree",
+                                         "repository_id"}
+                and provenance["repository_id"] == 1309316921
+                and type(provenance["repository_id"]) is int
                 and provenance["event"] == "pull_request"
                 and isinstance(provenance["branch"], str)
                 and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]*", provenance["branch"])
@@ -75,14 +78,18 @@ def verify_core_provenance(lock, run, checkout=None):
         require(run.get("event") == "push" and run.get("head_branch") == "master"
                 and run.get("head_sha") == core["source"], "Unexpected master build provenance")
         return
+    repo_id = provenance["repository_id"]
     require(run.get("event") == "pull_request" and run.get("head_branch") == provenance["branch"]
-            and run.get("head_sha") == provenance["head_source"], "Unexpected PR build provenance")
+            and run.get("head_sha") == provenance["head_source"]
+            and run.get("repository", {}).get("id") == repo_id
+            and run.get("head_repository", {}).get("id") == repo_id, "Unexpected PR build provenance")
     require(any(pr.get("number") == provenance["pull_request"]
                 and pr.get("head", {}).get("sha") == provenance["head_source"]
                 and pr.get("base", {}).get("ref") == "master"
                 and pr.get("base", {}).get("sha") == provenance["base_source"]
-                and pr.get("head", {}).get("repo", {}).get("full_name") == core["repository"]
-                and pr.get("base", {}).get("repo", {}).get("full_name") == core["repository"]
+                and pr.get("head", {}).get("ref") == provenance["branch"]
+                and pr.get("head", {}).get("repo", {}).get("id") == repo_id
+                and pr.get("base", {}).get("repo", {}).get("id") == repo_id
                 for pr in run.get("pull_requests", [])), "PR identity mismatch")
     require(isinstance(checkout, dict) and checkout.get("sha") == core["source"]
             and checkout.get("tree", {}).get("sha") == provenance["tree"]
