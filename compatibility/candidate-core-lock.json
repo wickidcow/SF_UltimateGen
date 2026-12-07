@@ -1,14 +1,22 @@
 {
-  "scope": "diagnostic-only-current-master-not-a-fix",
+  "scope": "diagnostic-only-reviewed-core",
   "core": {
     "repository": "wickidcow/Slimefun-Legacy",
-    "source": "426d9a6bcd9f2085c0483ff8880ec8819e602b4a",
-    "run_id": 47459964983,
-    "artifact_id": 15906233899,
+    "source": "292700945a5695c9a6d841b5fede19c0d4f437fa",
+    "run_id": 47730497581,
+    "artifact_id": 16021008179,
     "name": "Slimefun-Legacy4.1.83.jar",
-    "size": 8949028,
-    "sha256": "cb29686b9bfc0641d5e845abcd4e2485303c043942c02c2ae0b9bdd68fc7f4ee",
-    "descriptor_version": "4.1.83"
+    "size": 8950054,
+    "sha256": "a0c24b687d6676bc7cfbe489f153029d30791157c706034ee1fb95fc6ace75b4",
+    "descriptor_version": "4.1.83",
+    "provenance": {
+      "event": "pull_request",
+      "branch": "fix/v84-block-record-queue-boundaries",
+      "pull_request": 730,
+      "head_source": "89dd3f37551d14f8ef8b47baf62448b5a49edc35",
+      "base_source": "426d9a6bcd9f2085c0483ff8880ec8819e602b4a",
+      "tree": "36d707e8cb03c9060b91aee79622bdafbf074157"
+    }
   },
   "addon": {
     "repository": "wickidcow/SF_UltimateGen",

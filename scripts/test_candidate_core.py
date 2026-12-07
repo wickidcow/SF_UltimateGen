@@ -1,7 +1,7 @@
 import copy
 import json
 import unittest
-from candidate_core import LOCK, validate_lock
+from candidate_core import LOCK, validate_lock, verify_core_provenance
 from paper_smoke import CORE_SHA256
 
 
@@ -36,6 +36,54 @@ class CandidateLockTest(unittest.TestCase):
         changed["lanes"].pop("folia-26.3")
         with self.assertRaises(RuntimeError):
             validate_lock(changed)
+
+    def test_reviewed_pr_checkout_and_run_provenance(self):
+        lock = json.loads(LOCK.read_text())
+        core = lock["core"]
+        provenance = core.get("provenance")
+        if provenance is None:
+            # Synthetic manifest for shape/identity tests, never used by native CI.
+            lock["scope"] = "diagnostic-only-reviewed-core"
+            provenance = {"event": "pull_request", "branch": "fix/storage-fixture",
+                          "pull_request": 123, "head_source": "a" * 40,
+                          "base_source": "b" * 40, "tree": "c" * 40}
+            core["source"] = "d" * 40
+            core["provenance"] = provenance
+        run = {"id": core["run_id"], "name": "Build Slimefun Legacy", "conclusion": "success",
+               "event": "pull_request", "head_branch": provenance["branch"],
+               "head_sha": provenance["head_source"],
+               "pull_requests": [{"number": provenance["pull_request"],
+                                  "head": {"sha": provenance["head_source"],
+                                           "repo": {"full_name": core["repository"]}},
+                                  "base": {"ref": "master", "sha": provenance["base_source"],
+                                           "repo": {"full_name": core["repository"]}}}]}
+        checkout = {"sha": core["source"], "tree": {"sha": provenance["tree"]},
+                    "parents": [{"sha": provenance["base_source"]},
+                                {"sha": provenance["head_source"]}]}
+        verify_core_provenance(lock, run, checkout)
+        for key, value in (("event", "push"), ("head_sha", core["source"]),
+                           ("conclusion", "failure"), ("pull_requests", [])):
+            with self.subTest(key=key):
+                wrong = dict(run, **{key: value})
+                with self.assertRaises(RuntimeError):
+                    verify_core_provenance(lock, wrong, checkout)
+        for key, value in (("sha", provenance["head_source"]), ("tree", {"sha": "0" * 40}),
+                           ("parents", list(reversed(checkout["parents"])))):
+            with self.subTest(key=key):
+                wrong = dict(checkout, **{key: value})
+                with self.assertRaises(RuntimeError):
+                    verify_core_provenance(lock, run, wrong)
+
+    def test_master_build_provenance_still_requires_exact_push(self):
+        lock = json.loads(LOCK.read_text())
+        lock["scope"] = "diagnostic-only-current-master-not-a-fix"
+        core = lock["core"]
+        core.pop("provenance", None)
+        run = {"id": core["run_id"], "name": "Build Slimefun Legacy", "conclusion": "success",
+               "event": "push", "head_branch": "master", "head_sha": core["source"]}
+        verify_core_provenance(lock, run)
+        with self.assertRaises(RuntimeError):
+            verify_core_provenance(lock, dict(run, head_branch="other"))
 
 
 if __name__ == "__main__":

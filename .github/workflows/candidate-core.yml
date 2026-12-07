@@ -65,7 +65,14 @@ jobs:
         run: |
           set -euo pipefail
           gh api "repos/$CORE_REPO/actions/runs/$CORE_RUN" > core-run.json
-          jq -e --arg sha "$CORE_SOURCE" '.head_sha == $sha and .event == "push" and .head_branch == "master" and .conclusion == "success"' core-run.json
+          gh api "repos/$CORE_REPO/git/commits/$CORE_SOURCE" > core-checkout.json
+          PYTHONPATH=scripts python3 - <<'PY'
+          import json
+          from candidate_core import validate_lock, verify_core_provenance
+          lock = json.load(open("compatibility/candidate-core-lock.json"))
+          validate_lock(lock)
+          verify_core_provenance(lock, json.load(open("core-run.json")), json.load(open("core-checkout.json")))
+          PY
           gh api "repos/$CORE_REPO/actions/runs/$CORE_RUN/artifacts" > core-artifacts.json
           jq -e --argjson id "$CORE_ARTIFACT" --arg name "$CORE_NAME" '.artifacts | any(.id == $id and .name == $name and .expired == false)' core-artifacts.json
       - name: Retrieve the reviewed raw core artifact
@@ -128,6 +135,7 @@ jobs:
           path: |
             compatibility/candidate-core-lock.json
             core-run.json
+            core-checkout.json
             core-artifacts.json
             addon-run.json
             addon-artifacts.json

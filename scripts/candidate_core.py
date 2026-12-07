@@ -35,6 +35,20 @@ def validate_lock(lock):
         for key in ("run_id", "artifact_id", "size"):
             require(type(pin.get(key)) is int and pin[key] > 0, "Invalid artifact pin: " + key)
     require(core["sha256"] != CORE_SHA256, "Published core cannot be relabeled")
+    provenance = core.get("provenance")
+    if provenance is not None:
+        require(lock["scope"] == "diagnostic-only-reviewed-core"
+                and isinstance(provenance, dict)
+                and set(provenance) == {"event", "branch", "pull_request", "head_source", "base_source", "tree"}
+                and provenance["event"] == "pull_request"
+                and isinstance(provenance["branch"], str)
+                and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]*", provenance["branch"])
+                and type(provenance["pull_request"]) is int and provenance["pull_request"] > 0,
+                "Invalid reviewed PR build provenance")
+        require(all(isinstance(provenance[key], str) and re.fullmatch(r"[0-9a-f]{40}", provenance[key])
+                    for key in ("head_source", "base_source", "tree"))
+                and len({core["source"], provenance["head_source"], provenance["base_source"]}) == 3,
+                "Invalid PR checkout revision")
     for key in ("probe_sha256", "verification_sha256"):
         require(isinstance(addon.get(key), str) and re.fullmatch(r"[0-9a-f]{64}", addon[key]),
                 "Invalid internal artifact digest")
@@ -48,6 +62,33 @@ def validate_lock(lock):
                 and type(lane.get("build")) is int and lane["build"] > 0
                 and isinstance(lane.get("sha256"), str) and re.fullmatch(r"[0-9a-f]{64}", lane["sha256"]),
                 "Invalid reviewed server pin: " + name)
+
+
+def verify_core_provenance(lock, run, checkout=None):
+    """Verify the actual checkout, not merely the PR head reported by the Actions API."""
+    validate_lock(lock)
+    core = lock["core"]
+    require(run.get("id") == core["run_id"] and run.get("conclusion") == "success"
+            and run.get("name") == "Build Slimefun Legacy", "Unexpected core build run")
+    provenance = core.get("provenance")
+    if provenance is None:
+        require(run.get("event") == "push" and run.get("head_branch") == "master"
+                and run.get("head_sha") == core["source"], "Unexpected master build provenance")
+        return
+    require(run.get("event") == "pull_request" and run.get("head_branch") == provenance["branch"]
+            and run.get("head_sha") == provenance["head_source"], "Unexpected PR build provenance")
+    require(any(pr.get("number") == provenance["pull_request"]
+                and pr.get("head", {}).get("sha") == provenance["head_source"]
+                and pr.get("base", {}).get("ref") == "master"
+                and pr.get("base", {}).get("sha") == provenance["base_source"]
+                and pr.get("head", {}).get("repo", {}).get("full_name") == core["repository"]
+                and pr.get("base", {}).get("repo", {}).get("full_name") == core["repository"]
+                for pr in run.get("pull_requests", [])), "PR identity mismatch")
+    require(isinstance(checkout, dict) and checkout.get("sha") == core["source"]
+            and checkout.get("tree", {}).get("sha") == provenance["tree"]
+            and [p.get("sha") for p in checkout.get("parents", [])]
+            == [provenance["base_source"], provenance["head_source"]],
+            "PR merge checkout mismatch")
 
 
 def checked_file(path, pin, label):
