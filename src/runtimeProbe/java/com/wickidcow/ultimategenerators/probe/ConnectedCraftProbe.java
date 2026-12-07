@@ -78,6 +78,7 @@ final class ConnectedCraftProbe implements Listener {
             try {
                 verify(player, profile.get(), "SFUG_BIOFUEL_PELLET", 1);
                 verify(player, profile.get(), "SFUG_GLASS_ELECTRICITY_TRANSMITTER", 4);
+                ConnectedCrystalProbe.run(plugin, player);
             } finally {
                 player.closeInventory();
                 player.getInventory().clear();

@@ -25,7 +25,8 @@ def require(condition, message):
 
 def validate_connected_logs(server, client):
     validate_log(server, core_version=CORE_VERSION)
-    for marker in ("SFUG_CONNECTED_CRAFT PASS", "SFUG_CONNECTED_JOIN ", "SFUG_CONNECTED_QUIT "):
+    for marker in ("SFUG_CONNECTED_CRAFT PASS", "SFUG_CONNECTED_CRYSTAL PASS",
+                   "SFUG_CONNECTED_JOIN ", "SFUG_CONNECTED_QUIT "):
         require(server.count(marker) == 1, "Missing or duplicate player result: " + marker)
     for item, amount in RECIPES.items():
         for marker in (f"SFUG_CONNECTED_GUIDE {item} PASS", f"SFUG_CONNECTED_RECIPE {item} amount={amount} PASS"):
@@ -42,7 +43,7 @@ def verify_connected_receipt(root, source, addon_sha, probe_sha):
     expected = {"status": "PASS", "source_commit": source, "addon_sha256": addon_sha,
                 "probe_sha256": probe_sha, "core_sha256": CORE_SHA256, "server_sha256": SERVER_SHA,
                 "server_build": SERVER_BUILD, "recipes": RECIPES, "wire": "1.21.11",
-                "client_version": "1.68.0"}
+                "client_version": "1.68.0", "crystal_listener_verified": True}
     for key, value in expected.items():
         require(result.get(key) == value, "Connected receipt mismatch: " + key)
     require(result.get("client_lock_sha256") == digest(HERE / "connected-client" / "package-lock.json"),
@@ -145,9 +146,10 @@ def main():
     result = {"status": "PASS", "source_commit": args.source, "addon_sha256": args.addon_sha,
               "probe_sha256": digest(args.probe), "core_sha256": CORE_SHA256, "server_sha256": SERVER_SHA,
               "server_build": SERVER_BUILD, "recipes": RECIPES, "wire": "1.21.11",
-              "client_version": "1.68.0", "client_lock_sha256": digest(HERE / "connected-client" / "package-lock.json"),
+              "client_version": "1.68.0", "crystal_listener_verified": True,
+              "client_lock_sha256": digest(HERE / "connected-client" / "package-lock.json"),
               "server_log_sha256": digest(server_log), "client_log_sha256": digest(client_log),
-              "scope": "Connected player, native server-invoked recipe display and craft events; no packet-level click or protection-plugin certification."}
+              "scope": "Connected player, native server-invoked recipe display and craft events, and synthetic crystal interaction events through the actual addon listener; no packet-level click or third-party protection certification."}
     (directory / "connected-receipt.json").write_text(json.dumps(result, indent=2) + "\n")
     verify_connected_receipt(directory, args.source, args.addon_sha, digest(args.probe))
     print("PASS: real connected-player guide and native crafting")
