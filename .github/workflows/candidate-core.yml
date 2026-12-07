@@ -7,6 +7,8 @@ on:
       - '.github/workflows/candidate-core.yml'
       - 'compatibility/candidate-core-lock.json'
       - 'scripts/candidate_core.py'
+      - 'scripts/storage_audit.py'
+      - 'scripts/paper_smoke.py'
   workflow_dispatch:
 
 permissions:
@@ -108,6 +110,7 @@ jobs:
             core-run.json
             core-artifacts.json
             build/candidate-smoke/*.console.log
+            build/candidate-smoke/storage-*.json
             build/candidate-smoke/runtime-receipt.json
             build/candidate-smoke/candidate-verification.json
             build/candidate-smoke/smoke-result.txt
@@ -118,10 +121,10 @@ jobs:
         with:
           name: candidate-failed-state-${{ matrix.lane }}
           path: |
-            build/candidate-smoke/plugins/Slimefun/**/*.db
-            build/candidate-smoke/plugins/Slimefun/**/*.db-*
-            build/candidate-smoke/plugins/Slimefun/**/*.sqlite*
+            build/candidate-smoke/data-storage/Slimefun/**
+            build/candidate-smoke/storage-*.json
             build/candidate-smoke/smoke-world/**
             build/candidate-smoke/worlds/**
           if-no-files-found: warn
           retention-days: 14
+          include-hidden-files: true

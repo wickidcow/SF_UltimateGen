@@ -13,6 +13,8 @@ import urllib.error
 import urllib.request
 import zipfile
 
+from storage_audit import audit_stopped_server
+
 USER_AGENT = "UltimateGenerators-CI/3.0 (https://github.com/wickidcow/SF_UltimateGen)"
 CORE_SHA256 = "1be90c31dd69f42c3508e81b5575d38c57cdc12a9aa03923cf4d6774d1dc5f73"
 LEAF_PIN = 137
@@ -407,7 +409,10 @@ def main(argv=None, *, core_candidate=None):
         receipt["core_candidate"] = core_candidate
     (directory / "runtime-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     bootstrap_sha = boot(directory, "first", args.software)
+    receipt["first_storage_sha256"] = audit_stopped_server(directory, "first", args.software)
+    (directory / "runtime-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     boot(directory, "restart", args.software)
+    receipt["restart_storage_sha256"] = audit_stopped_server(directory, "restart", args.software)
     receipt["leaf_bootstrap_sha256"] = bootstrap_sha
     # Enable only in this isolated fixture, never in the distributed JAR.
     config = plugins / "UltimateGenerators" / "config.yml"

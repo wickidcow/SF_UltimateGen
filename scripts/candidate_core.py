@@ -9,6 +9,7 @@ import zipfile
 import paper_smoke
 from paper_smoke import CORE_SHA256, RUNTIME_PHASES, digest, validate_log
 from verify_universal_receipts import require
+from storage_audit import verify_storage_evidence
 
 LOCK = pathlib.Path(__file__).resolve().parent.parent / "compatibility" / "candidate-core-lock.json"
 
@@ -73,6 +74,7 @@ def verify_result(lock, lane_name, work):
         require(receipt["installed_addon_sha256"] != addon["sha256"], "Missing private Folia fixture")
     else:
         require(receipt["installed_addon_sha256"] == addon["sha256"], "Changed installed distribution")
+    verify_storage_evidence(work, receipt, lane["software"])
     for phase in RUNTIME_PHASES:
         log = work / f"{phase}.console.log"
         require(digest(log) == receipt[f"{phase}_log_sha256"], "Changed candidate console " + phase)

@@ -6,6 +6,7 @@ import pathlib
 import re
 import zipfile
 
+from storage_audit import verify_storage_evidence
 from paper_smoke import CORE_SHA256, FOLIA_SHA256, LEAF_PIN, LEAF_SHA256, LEAF_URL, RUNTIME_PHASES, digest, validate_log
 
 EXPECTED_LANES = {
@@ -81,6 +82,7 @@ def verify_receipts(source, addon, expected_sha, root):
                     and receipt.get("pin_evidence") == "47594154524/15964286003",
                     lane + ": pinned Leaf download identity mismatch")
         require(receipt.get("creative_config_restored") is True, lane + ": creative configuration not restored")
+        verify_storage_evidence(directory, receipt, software)
         for phase in RUNTIME_PHASES:
             log = directory / f"{phase}.console.log"
             require(receipt.get(f"{phase}_log_sha256") == digest(log), lane + ": altered console evidence")
@@ -90,7 +92,8 @@ def verify_receipts(source, addon, expected_sha, root):
         lanes[lane] = {"server_build": build, "server_sha256": receipt["server_sha256"],
                        "installed_addon_sha256": receipt["installed_addon_sha256"],
                        "test_only_folia_descriptor": receipt["test_only_folia_descriptor"],
-                       "creative_opt_in_out_verified": True}
+                       "creative_opt_in_out_verified": True,
+                       "replacement_storage_verified": True}
     return {"status": "PASS", "source_commit": source, "distribution": addon.name,
             "sha256": expected_sha, "core_sha256": CORE_SHA256, "probe_sha256": probe_sha,
             "native_lanes": lanes,

@@ -6,6 +6,7 @@ import zipfile
 
 from paper_smoke import CORE_SHA256, FOLIA_SHA256, LEAF_SHA256, LEAF_URL, EXPECTED_REGISTRATION, RUNTIME_PHASES, digest
 from verify_universal_receipts import EXPECTED_LANES, verify_receipts
+from storage_audit import expected_rows
 
 
 class UniversalReceiptTest(unittest.TestCase):
@@ -52,6 +53,18 @@ class UniversalReceiptTest(unittest.TestCase):
                         markers.extend(("SFUG_NETWORK_PROBE PASS", "SFUG_THERMAL_PROBE PASS", f"SFUG_FUEL_CHAIN {phase} PASS", f"SFUG_SOLAR_STORAGE {phase} PASS", f"SFUG_EXPANDED_FUEL {phase} PASS", f"SFUG_MODULAR_CYCLE {phase} PASS", f"SFUG_REFINERY_RESTART {phase} PASS", f"SFUG_IDLE_FUEL {phase} PASS", f"SFUG_EXPANDED_CARGO {phase} PASS", f"SFUG_REPLACEMENT {phase} PASS"))
                     log.write_text("\n".join(markers))
                     result[f"{phase}_log_sha256"] = digest(log)
+                for phase in ("first", "restart"):
+                    storage = directory / f"storage-{phase}.json"
+                    rows = {
+                        loc: {"parent_ids": [row["id"]], "marker": row["marker"],
+                              "charge": str(row["charge"]), "inventory": [
+                                  {"slot": row["slot"], "bytes": 48, "sha256": "c" * 64, "native_envelope": True}]}
+                        for loc, row in expected_rows(software).items()}
+                    storage.write_text(json.dumps({
+                        "status": "PASS", "phase": phase, "software": software,
+                        "clean_shutdown_marker": True, "integrity": ["ok"], "foreign_key_violations": [],
+                        "errors": [], "database_files": {"block-storage.db": "a" * 64}, "replacement_rows": rows}))
+                    result[f"{phase}_storage_sha256"] = digest(storage)
                 (directory / "smoke-result.txt").write_text(f"PASS: four {software} boots, catalogue registration")
                 (directory / "runtime-receipt.json").write_text(json.dumps(result))
             self.assertEqual("PASS", verify_receipts(source, addon, sha, receipts)["status"])
@@ -61,6 +74,7 @@ class UniversalReceiptTest(unittest.TestCase):
                                ("source_commit", "f" * 40), ("installed_addon_sha256", "e" * 64),
                                ("creative_config_restored", False), ("creative-enabled_log_sha256", "e" * 64),
                                ("core_scope", "unpublished-candidate"), ("core_candidate", {}),
+                               ("first_storage_sha256", "e" * 64), ("restart_storage_sha256", "e" * 64),
                                ("software", "paper"), ("first_log_sha256", "e" * 64)):
                 path.write_text(json.dumps(dict(original, **{key: value})))
                 with self.subTest(key=key), self.assertRaises(RuntimeError):
