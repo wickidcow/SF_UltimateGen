@@ -23,6 +23,7 @@ jobs:
     outputs:
       jar_name: ${{ steps.stage.outputs.jar_name }}
       addon_sha256: ${{ steps.stage.outputs.addon_sha256 }}
+      probe_sha256: ${{ steps.stage.outputs.probe_sha256 }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
@@ -77,6 +78,8 @@ jobs:
           digest = hashlib.sha256(target.read_bytes()).hexdigest()
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               output.write(f"jar_name={name}\naddon_sha256={digest}\n")
+              probe_sha = hashlib.sha256(pathlib.Path("ci-inputs/UltimateGeneratorsRuntimeProbe.jar").read_bytes()).hexdigest()
+              output.write(f"probe_sha256={probe_sha}\n")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as output:
               output.write(f"\nUniversal distribution: `{name}`\n\nSHA-256: `{digest}`\n")
           PY
@@ -219,6 +222,136 @@ jobs:
             build/native-smoke/worlds/**
             build/native-smoke/runtime-receipt.json
             build/native-smoke/*.console.log
+          if-no-files-found: warn
+          retention-days: 14
+          include-hidden-files: true
+
+  current-candidate:
+    name: Current addon / corrected core (${{ matrix.lane }})
+    # The cross-repository read token is never used on a pull-request checkout.
+    if: github.repository == 'wickidcow/SF_UltimateGen' && github.ref == 'refs/heads/feat/legacy-generator-foundation' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: build
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lane: paper-1.21.11
+            java: '21'
+          - lane: paper-26.2
+            java: '25'
+          - lane: paper-26.3
+            java: '25'
+          - lane: purpur-26.3
+            java: '25'
+          - lane: folia-26.3
+            java: '25'
+          - lane: leaf-26.2
+            java: '25'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - name: Read reviewed core identity
+        id: pins
+        run: |
+          PYTHONPATH=scripts python3 - <<'PY'
+          import json, os
+          from candidate_core import LOCK, validate_lock
+          lock = json.loads(LOCK.read_text())
+          validate_lock(lock)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              for key in ("repository", "run_id", "artifact_id", "name", "source"):
+                  print(f"{key}={lock['core'][key]}", file=out)
+          PY
+      - name: Verify reviewed core build provenance
+        env:
+          GH_TOKEN: ${{ secrets.LEGACY_ACTIONS_READ_TOKEN || github.token }}
+          CORE_REPO: ${{ steps.pins.outputs.repository }}
+          CORE_RUN: ${{ steps.pins.outputs.run_id }}
+          CORE_SOURCE: ${{ steps.pins.outputs.source }}
+          CORE_ARTIFACT: ${{ steps.pins.outputs.artifact_id }}
+          CORE_NAME: ${{ steps.pins.outputs.name }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$CORE_REPO/actions/runs/$CORE_RUN" > current-core-run.json
+          gh api "repos/$CORE_REPO/git/commits/$CORE_SOURCE" > current-core-checkout.json
+          PYTHONPATH=scripts python3 - <<'PY'
+          import json
+          from candidate_core import LOCK, verify_core_provenance
+          verify_core_provenance(json.loads(LOCK.read_text()), json.load(open("current-core-run.json")),
+                                 json.load(open("current-core-checkout.json")))
+          PY
+          gh api "repos/$CORE_REPO/actions/runs/$CORE_RUN/artifacts" > current-core-artifacts.json
+          jq -e --argjson id "$CORE_ARTIFACT" --arg name "$CORE_NAME" '.artifacts | any(.id == $id and .name == $name and .expired == false)' current-core-artifacts.json
+      - name: Retrieve exact reviewed core
+        uses: actions/download-artifact@v8
+        with:
+          repository: ${{ steps.pins.outputs.repository }}
+          run-id: ${{ steps.pins.outputs.run_id }}
+          name: ${{ steps.pins.outputs.name }}
+          github-token: ${{ secrets.LEGACY_ACTIONS_READ_TOKEN || github.token }}
+          path: current-inputs/core/
+      - name: Retrieve the same-run raw distribution
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.build.outputs.jar_name }}
+          path: current-inputs/addon/
+      - name: Retrieve the same-run native probe
+        uses: actions/download-artifact@v8
+        with:
+          name: ci-only-runtime-inputs
+          path: current-inputs/probe/
+      - name: Test current addon bytes with the reviewed corrected core
+        env:
+          LANE: ${{ matrix.lane }}
+          CORE_NAME: ${{ steps.pins.outputs.name }}
+          ADDON_NAME: ${{ needs.build.outputs.jar_name }}
+          ADDON_SHA: ${{ needs.build.outputs.addon_sha256 }}
+          PROBE_SHA: ${{ needs.build.outputs.probe_sha256 }}
+        run: |
+          set -euo pipefail
+          python3 scripts/current_candidate.py --lane "$LANE" --source "$(git rev-parse HEAD)" \
+            --core "current-inputs/core/$CORE_NAME" --addon "current-inputs/addon/$ADDON_NAME" \
+            --probe-dir current-inputs/probe --addon-sha "$ADDON_SHA" --probe-sha "$PROBE_SHA" \
+            --work build/current-candidate-smoke
+      - name: Retain current-addon candidate-only evidence
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: current-candidate-${{ matrix.lane }}
+          path: |
+            compatibility/candidate-core-lock.json
+            current-core-run.json
+            current-core-checkout.json
+            current-core-artifacts.json
+            build/current-candidate-smoke/*.console.log
+            build/current-candidate-smoke/storage-*.json
+            build/current-candidate-smoke/runtime-receipt.json
+            build/current-candidate-smoke/current-candidate-verification.json
+            build/current-candidate-smoke/smoke-result.txt
+          if-no-files-found: warn
+      - name: Preserve failed disposable corrected-core state
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: current-candidate-failed-state-${{ matrix.lane }}
+          path: |
+            build/current-candidate-smoke/data-storage/Slimefun/**
+            build/current-candidate-smoke/storage-*.json
+            build/current-candidate-smoke/smoke-world/**
+            build/current-candidate-smoke/world/**
+            build/current-candidate-smoke/worlds/**
+            build/current-candidate-smoke/runtime-receipt.json
+            build/current-candidate-smoke/*.console.log
           if-no-files-found: warn
           retention-days: 14
           include-hidden-files: true
