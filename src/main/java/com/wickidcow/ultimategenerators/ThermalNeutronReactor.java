@@ -108,7 +108,7 @@ final class ThermalNeutronReactor extends Reactor {
                 return false;
             }
             var live = StorageCacheUtils.getBlock(location);
-            if (live == null || live.getBlockMenu() != menu || live.isPendingRemove()) {
+            if (!liveReactor(location, live) || live.getBlockMenu() != menu || menu.locked()) {
                 return false;
             }
             ReactorMode next = getReactorMode(location) == ReactorMode.GENERATOR
@@ -128,7 +128,12 @@ final class ThermalNeutronReactor extends Reactor {
                     && getAccessPort(menu, location) == port && canUseLiveMenu(player, location, menu)) {
                 port.open(player);
             }
-            updateInventory(menu, location.getBlock());
+            // A port-open callback may close or replace the source inventory.
+            // Do not refresh an old reactor menu after a reentrant callback.
+            var live = StorageCacheUtils.getBlock(location);
+            if (liveReactor(location, live) && live.getBlockMenu() == menu && !menu.locked()) {
+                updateInventory(menu, location.getBlock());
+            }
             return false;
         });
     }
