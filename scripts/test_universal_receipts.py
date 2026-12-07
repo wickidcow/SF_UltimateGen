@@ -25,6 +25,7 @@ class UniversalReceiptTest(unittest.TestCase):
                 folia = software == "folia"
                 result = {
                     "source_commit": source, "distribution_name": addon.name,
+                    "core_scope": "published-v4.1.83",
                     "addon_sha256": sha, "core_sha256": CORE_SHA256, "probe_sha256": "b" * 64,
                     "server_sha256": FOLIA_SHA256 if folia else LEAF_SHA256 if software == "leaf" else "c" * 64,
                     "software": software, "minecraft": minecraft, "server_build": pin or 42,
@@ -59,6 +60,7 @@ class UniversalReceiptTest(unittest.TestCase):
             for key, value in (("addon_sha256", "e" * 64), ("completed", False),
                                ("source_commit", "f" * 40), ("installed_addon_sha256", "e" * 64),
                                ("creative_config_restored", False), ("creative-enabled_log_sha256", "e" * 64),
+                               ("core_scope", "unpublished-candidate"), ("core_candidate", {}),
                                ("software", "paper"), ("first_log_sha256", "e" * 64)):
                 path.write_text(json.dumps(dict(original, **{key: value})))
                 with self.subTest(key=key), self.assertRaises(RuntimeError):

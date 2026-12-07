@@ -47,7 +47,9 @@ def verify_receipts(source, addon, expected_sha, root):
         require(receipt.get("completed") is True, lane + ": missing completed runtime receipt")
         require(receipt.get("source_commit") == source and receipt.get("distribution_name") == addon.name
                 and receipt.get("addon_sha256") == expected_sha
-                and receipt.get("core_sha256") == CORE_SHA256, lane + ": source/artifact/core mismatch")
+                and receipt.get("core_sha256") == CORE_SHA256
+                and receipt.get("core_scope") == "published-v4.1.83"
+                and "core_candidate" not in receipt, lane + ": source/artifact/published core mismatch")
         require(receipt.get("software") == software and receipt.get("minecraft") == minecraft,
                 lane + ": incorrect server")
         build = receipt.get("server_build")

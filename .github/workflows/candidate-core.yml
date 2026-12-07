@@ -1,0 +1,127 @@
+name: Diagnostic current Legacy core candidate
+
+on:
+  push:
+    branches: ['feat/legacy-generator-foundation']
+    paths:
+      - '.github/workflows/candidate-core.yml'
+      - 'compatibility/candidate-core-lock.json'
+      - 'scripts/candidate_core.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  candidate:
+    name: Exact core diagnostic (${{ matrix.lane }})
+    if: github.repository == 'wickidcow/SF_UltimateGen' && (github.ref == 'refs/heads/feat/legacy-generator-foundation' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lane: paper-1.21.11
+            java: '21'
+          - lane: paper-26.3
+            java: '25'
+          - lane: folia-26.3
+            java: '25'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - name: Read reviewed pin manifest
+        id: pins
+        run: |
+          python3 - <<'PY'
+          import json, os
+          lock = json.load(open("compatibility/candidate-core-lock.json"))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              for prefix in ("core", "addon"):
+                  for key in ("repository", "run_id", "artifact_id", "name", "source"):
+                      print(f"{prefix}_{key}={lock[prefix][key]}", file=out)
+              print(f"probe_id={lock['addon']['probe_artifact_id']}", file=out)
+              print(f"verification_id={lock['addon']['verification_artifact_id']}", file=out)
+          PY
+      - name: Verify exact successful upstream run and artifact identity
+        env:
+          GH_TOKEN: ${{ secrets.LEGACY_ACTIONS_READ_TOKEN || github.token }}
+          CORE_REPO: ${{ steps.pins.outputs.core_repository }}
+          CORE_RUN: ${{ steps.pins.outputs.core_run_id }}
+          CORE_SOURCE: ${{ steps.pins.outputs.core_source }}
+          CORE_ARTIFACT: ${{ steps.pins.outputs.core_artifact_id }}
+          CORE_NAME: ${{ steps.pins.outputs.core_name }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$CORE_REPO/actions/runs/$CORE_RUN" > core-run.json
+          jq -e --arg sha "$CORE_SOURCE" '.head_sha == $sha and .event == "push" and .head_branch == "master" and .conclusion == "success"' core-run.json
+          gh api "repos/$CORE_REPO/actions/runs/$CORE_RUN/artifacts" > core-artifacts.json
+          jq -e --argjson id "$CORE_ARTIFACT" --arg name "$CORE_NAME" '.artifacts | any(.id == $id and .name == $name and .expired == false)' core-artifacts.json
+      - name: Retrieve the reviewed raw core artifact
+        uses: actions/download-artifact@v8
+        with:
+          repository: ${{ steps.pins.outputs.core_repository }}
+          run-id: ${{ steps.pins.outputs.core_run_id }}
+          name: ${{ steps.pins.outputs.core_name }}
+          github-token: ${{ secrets.LEGACY_ACTIONS_READ_TOKEN || github.token }}
+          path: inputs/core/
+      - name: Retrieve exact previously qualified raw addon
+        uses: actions/download-artifact@v8
+        with:
+          run-id: ${{ steps.pins.outputs.addon_run_id }}
+          name: ${{ steps.pins.outputs.addon_name }}
+          github-token: ${{ github.token }}
+          path: inputs/addon/
+      - name: Retrieve its internal native probe
+        uses: actions/download-artifact@v8
+        with:
+          run-id: ${{ steps.pins.outputs.addon_run_id }}
+          name: ci-only-runtime-inputs
+          github-token: ${{ github.token }}
+          path: inputs/probe/
+      - name: Retrieve reviewed published-core verification receipt
+        uses: actions/download-artifact@v8
+        with:
+          run-id: ${{ steps.pins.outputs.addon_run_id }}
+          name: universal-verification.json
+          github-token: ${{ github.token }}
+          path: inputs/verification/
+      - name: Test the pinned candidate core without rebuilding or publishing the addon
+        env:
+          LANE: ${{ matrix.lane }}
+        run: |
+          python3 scripts/candidate_core.py --lane "$LANE" --inputs inputs --work build/candidate-smoke
+      - name: Retain candidate evidence separately
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: candidate-only-${{ matrix.lane }}
+          path: |
+            compatibility/candidate-core-lock.json
+            core-run.json
+            core-artifacts.json
+            build/candidate-smoke/*.console.log
+            build/candidate-smoke/runtime-receipt.json
+            build/candidate-smoke/candidate-verification.json
+            build/candidate-smoke/smoke-result.txt
+          if-no-files-found: warn
+      - name: Preserve failed disposable state
+        uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: candidate-failed-state-${{ matrix.lane }}
+          path: |
+            build/candidate-smoke/plugins/Slimefun/**/*.db
+            build/candidate-smoke/plugins/Slimefun/**/*.db-*
+            build/candidate-smoke/plugins/Slimefun/**/*.sqlite*
+            build/candidate-smoke/smoke-world/**
+            build/candidate-smoke/worlds/**
+          if-no-files-found: warn
+          retention-days: 14

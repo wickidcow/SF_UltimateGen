@@ -1,0 +1,46 @@
+{
+  "scope": "diagnostic-only-current-master-not-a-fix",
+  "core": {
+    "repository": "wickidcow/Slimefun-Legacy",
+    "source": "426d9a6bcd9f2085c0483ff8880ec8819e602b4a",
+    "run_id": 47459964983,
+    "artifact_id": 15906233899,
+    "name": "Slimefun-Legacy4.1.83.jar",
+    "size": 8949028,
+    "sha256": "cb29686b9bfc0641d5e845abcd4e2485303c043942c02c2ae0b9bdd68fc7f4ee",
+    "descriptor_version": "4.1.83"
+  },
+  "addon": {
+    "repository": "wickidcow/SF_UltimateGen",
+    "source": "4d29d5587efb0c1171caef256f27e7b9fe5c0411",
+    "run_id": 47720786641,
+    "artifact_id": 16017621972,
+    "name": "SF_UltimateGenerator3.0.0.jar",
+    "size": 82493,
+    "sha256": "de682c612dfcc1c8533278f8ec44aa01ad4de5564c21de85de4139dc34c21a37",
+    "probe_artifact_id": 16017935576,
+    "probe_sha256": "217e3d785e1d6ecab5d73d035dffd3b2c34079089d4e01cce32c79fbd1313e69",
+    "verification_artifact_id": 16017484026,
+    "verification_sha256": "59e309f34f38efa1000b55513219aaba70ca53bb251022a61d0171d395b4a4d3"
+  },
+  "lanes": {
+    "paper-1.21.11": {
+      "software": "paper",
+      "minecraft": "1.21.11",
+      "build": 132,
+      "sha256": "5ffef465eeeb5f2a3c23a24419d97c51afd7dbb4923ff42df9a3f58bba1ccfba"
+    },
+    "paper-26.3": {
+      "software": "paper",
+      "minecraft": "26.3",
+      "build": 273,
+      "sha256": "2279e4e07120679c8847eee24565b37494b8189b7fd9f33767a3757f2f041364"
+    },
+    "folia-26.3": {
+      "software": "folia",
+      "minecraft": "26.3",
+      "build": 3,
+      "sha256": "0c4cc7dd82c40bd1effa8a9c4cacfad55d41b7dc38377900957c961c2952c022"
+    }
+  }
+}

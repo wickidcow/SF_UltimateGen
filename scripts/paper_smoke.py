@@ -353,7 +353,7 @@ def boot_once(directory, label, software, permit_leaf_bootstrap):
     return True
 
 
-def main():
+def main(argv=None, *, core_candidate=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--minecraft", required=True, choices=("1.21.11", "26.2", "26.3"))
     parser.add_argument("--software", choices=("paper", "purpur", "folia", "leaf"), default="paper")
@@ -363,12 +363,17 @@ def main():
     parser.add_argument("--probe", type=pathlib.Path, required=True)
     parser.add_argument("--work", type=pathlib.Path, required=True)
     parser.add_argument("--source", required=True)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    expected_core_sha = CORE_SHA256 if core_candidate is None else core_candidate['sha256']
+    if re.fullmatch(r"[0-9a-f]{64}", expected_core_sha) is None:
+        raise RuntimeError("Invalid reviewed core digest")
+    if core_candidate is not None and expected_core_sha == CORE_SHA256:
+        raise RuntimeError("Published core cannot be relabeled as an unpublished candidate")
     if re.fullmatch(r"[0-9a-f]{40}", args.source) is None:
         raise RuntimeError("Expected the exact checked-out source commit")
     if args.work.exists():
         raise RuntimeError("Smoke work directory must be new; refusing to reuse or delete server data")
-    if (digest(args.core) != CORE_SHA256 or not zipfile.is_zipfile(args.addon)
+    if (digest(args.core) != expected_core_sha or not zipfile.is_zipfile(args.addon)
             or not zipfile.is_zipfile(args.probe)):
         raise RuntimeError("Unexpected core digest or invalid addon JAR")
     directory = args.work.resolve()
@@ -396,7 +401,10 @@ def main():
     receipt.update(source_commit=args.source, distribution_name=args.addon.name,
                    core_sha256=digest(args.core), addon_sha256=digest(args.addon),
                    probe_sha256=digest(args.probe), installed_addon_sha256=installed_sha,
-                   test_only_folia_descriptor=args.software == "folia")
+                   test_only_folia_descriptor=args.software == "folia",
+                   core_scope="published-v4.1.83" if core_candidate is None else "unpublished-candidate")
+    if core_candidate is not None:
+        receipt["core_candidate"] = core_candidate
     (directory / "runtime-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     bootstrap_sha = boot(directory, "first", args.software)
     boot(directory, "restart", args.software)
@@ -424,7 +432,7 @@ def main():
         raise RuntimeError("Creative default configuration was not restored")
     receipt["creative_config_restored"] = True
     if (digest(installed_addon) != installed_sha or digest(args.addon) != receipt["addon_sha256"]
-            or digest(plugins / "Slimefun-Legacy.jar") != CORE_SHA256 or digest(args.core) != CORE_SHA256
+            or digest(plugins / "Slimefun-Legacy.jar") != expected_core_sha or digest(args.core) != expected_core_sha
             or digest(plugins / "UltimateGeneratorsRuntimeProbe.jar") != receipt["probe_sha256"]
             or digest(directory / "paper.jar") != receipt["server_sha256"]):
         raise RuntimeError("A verified runtime artifact changed during testing")
