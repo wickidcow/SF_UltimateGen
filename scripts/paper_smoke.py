@@ -13,7 +13,7 @@ import urllib.error
 import urllib.request
 import zipfile
 
-from storage_audit import audit_stopped_server
+from storage_audit import audit_stopped_server, capture_failed_boot
 
 USER_AGENT = "UltimateGenerators-CI/3.0 (https://github.com/wickidcow/SF_UltimateGen)"
 CORE_SHA256 = "1be90c31dd69f42c3508e81b5575d38c57cdc12a9aa03923cf4d6774d1dc5f73"
@@ -288,6 +288,19 @@ def is_leaf_bootstrap(directory, label, software, permitted, exit_code, log):
 
 
 def boot(directory, label, software):
+    try:
+        return boot_with_leaf_bootstrap(directory, label, software)
+    except Exception as failure:
+        # boot_once has already terminated/waited for the child in its finally.
+        # Preserve the original error even if secondary evidence cannot be read.
+        try:
+            capture_failed_boot(directory, label, software, failure)
+        except Exception as diagnostic_error:
+            print(f"Could not capture failed storage audit: {diagnostic_error}")
+        raise
+
+
+def boot_with_leaf_bootstrap(directory, label, software):
     # Leaf's loader may perform one successful config-only bootstrap before
     # the first actual server cycle. Do not count this as gameplay or retry a
     # generic failure. Preserve the original console as separate evidence.

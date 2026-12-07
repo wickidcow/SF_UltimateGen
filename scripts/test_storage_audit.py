@@ -5,7 +5,7 @@ import sqlite3
 import tempfile
 import unittest
 
-from storage_audit import audit_stopped_server, expected_rows, inspect_database, verify_storage_evidence
+from storage_audit import audit_stopped_server, capture_failed_boot, expected_rows, inspect_database, verify_storage_evidence
 
 
 def make_fixture(root, software):
@@ -73,6 +73,36 @@ class StorageAuditTest(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     audit_stopped_server(root, "first", "paper")
                 self.assertEqual("FAIL", json.loads((root / "storage-first.json").read_text())["status"])
+
+    def test_failed_boot_records_missing_parent_without_pass_evidence(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            db = make_fixture(root, "folia")
+            (root / "data-storage" / "Slimefun" / ".clean-shutdown").unlink()
+            loc = next(iter(expected_rows("folia")))
+            with sqlite3.connect(db) as conn:
+                conn.execute("PRAGMA foreign_keys=ON")
+                conn.execute("DELETE FROM block_record WHERE loc=?", (loc,))
+            before = db.read_bytes()
+            capture_failed_boot(root, "first", "folia", RuntimeError("native log failure"))
+            report = json.loads((root / "storage-failed-first.json").read_text())
+            self.assertEqual("DIAGNOSTIC_FAILURE", report["status"])
+            self.assertEqual("native log failure", report["boot_failure"])
+            self.assertFalse(report["clean_shutdown_marker_present"])
+            self.assertEqual([], report["storage"]["replacement_rows"][loc]["parent_ids"])
+            self.assertEqual([], report["storage"]["foreign_key_violations"])
+            self.assertEqual(["ok"], report["storage"]["integrity"])
+            self.assertFalse((root / "storage-first.json").exists())
+            self.assertEqual(before, db.read_bytes())
+
+    def test_failed_boot_missing_database_is_reported_without_creating_one(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            capture_failed_boot(root, "first", "paper", RuntimeError("startup failure"))
+            report = json.loads((root / "storage-failed-first.json").read_text())
+            self.assertEqual("DIAGNOSTIC_FAILURE", report["status"])
+            self.assertIn("storage_inspection_failure", report)
+            self.assertFalse((root / "data-storage").exists())
 
     def test_missing_clean_shutdown_marker(self):
         with tempfile.TemporaryDirectory() as temp:

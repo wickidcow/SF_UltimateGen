@@ -125,6 +125,23 @@ def audit_stopped_server(directory, phase, software):
     return digest(output)
 
 
+def capture_failed_boot(directory, phase, software, failure):
+    """Best-effort diagnostic from a terminated fixture; never a passing receipt."""
+    if phase not in PHASES:
+        return
+    storage = directory / "data-storage" / "Slimefun"
+    report = {"status": "DIAGNOSTIC_FAILURE", "phase": phase, "software": software,
+              "boot_failure": str(failure), "clean_shutdown_marker_present":
+                  (storage / ".clean-shutdown").is_file()}
+    try:
+        report["storage"] = inspect_database(storage / "block-storage.db", software)
+    except (RuntimeError, OSError, sqlite3.Error, ValueError) as error:
+        report["storage_inspection_failure"] = str(error)
+    output = directory / f"storage-failed-{phase}.json"
+    output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"Retained diagnostic-only failed storage evidence: {output.name}")
+
+
 def verify_storage_evidence(directory, receipt, software):
     """Require the exact retained report for both replacement persistence phases."""
     expected = expected_rows(software)
