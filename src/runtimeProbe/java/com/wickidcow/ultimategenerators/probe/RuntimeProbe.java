@@ -449,7 +449,8 @@ public final class RuntimeProbe extends JavaPlugin {
                     || !ready(storageData) || !ready(dragonData) || !ready(extractorData) || !ready(lavaData)
                     || !ready(enderData) || baseData == null || stabilizerData == null
                     || !activeCrystal((EnergyNetProvider) item(ENDER), ender, enderData)) {
-                check(attempt < 100, "Persisted fixture data did not finish loading");
+                check(attempt < 100, "Persisted fixture data did not finish loading; replacement readiness: "
+                        + ReplacementProbe.describeReadiness(networkOrigin(world)));
                 Bukkit.getScheduler().runTaskLater(this, () -> verifyRestart(world, attempt + 1), 2L);
                 return;
             }

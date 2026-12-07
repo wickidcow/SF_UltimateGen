@@ -258,6 +258,14 @@ def validate_log(log, phase=None, software=None):
         r"Cannot (?:read|write|access|modify).*?(?:region|thread)",
         r"Thread failed main thread check",
         r"TickThread.*?ensureTickThread",
+        # Storage failures invalidate the run even if the gameplay probe passed
+        # and the process exited normally. Do not wait for a subsequent timeout.
+        r"Exception thrown while executing write task",
+        r"Failed to persist Slimefun (?:block|universal) inventory",
+        r"SQLITE_CONSTRAINT(?:_[A-Z_]+)?",
+        r"database write tasks failed",
+        r"shutdown is not clean",
+        r"did not complete a clean database shutdown",
     )
     for pattern in forbidden:
         if re.search(pattern, log):

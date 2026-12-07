@@ -171,6 +171,19 @@ final class ReplacementProbe {
         return true;
     }
 
+    static String describeReadiness(Location origin) {
+        List<String> states = new ArrayList<>();
+        for (int x : new int[] {4, 11}) {
+            Location location = at(origin, x);
+            var data = StorageCacheUtils.getBlock(location);
+            states.add(location.getBlockX() + ":" + location.getBlockY() + ":" + location.getBlockZ()
+                    + " physical=" + location.getBlock().getType()
+                    + " data=" + (data == null ? "missing" : data.getSfId()
+                            + ",loaded=" + data.isDataLoaded() + ",pendingRemove=" + data.isPendingRemove()));
+        }
+        return String.join("; ", states);
+    }
+
     static void verifyPersisted(Location origin) {
         Location refinery = at(origin, 4), lava = at(origin, 11);
         SlimefunBlockData refineryData = StorageCacheUtils.getBlock(refinery), lavaData = StorageCacheUtils.getBlock(lava);

@@ -169,6 +169,16 @@ class PaperSmokeTest(unittest.TestCase):
             validate_log(healthy + "\nError occurred while enabling UltimateGenerators")
         with self.assertRaises(RuntimeError):
             validate_log(healthy.replace("Disabling UltimateGenerators", "Stopped"))
+        for failure in (
+            "[Slimefun] [SF-BLOCK_STORAGE-Write-Thread #0] Exception thrown while executing write task:",
+            "Failed to persist Slimefun block inventory smoke-world;8203:170:8196",
+            "Failed to persist Slimefun universal inventory",
+            "Caused by: org.sqlite.SQLiteException: [SQLITE_CONSTRAINT_FOREIGNKEY]",
+            "One or more database write tasks failed; shutdown is not clean.",
+            "Slimefun did not complete a clean database shutdown.",
+        ):
+            with self.subTest(storage_failure=failure), self.assertRaises(RuntimeError):
+                validate_log(healthy + "\n" + failure)
 
 
 if __name__ == "__main__":

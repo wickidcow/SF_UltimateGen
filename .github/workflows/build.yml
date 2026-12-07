@@ -205,6 +205,25 @@ jobs:
             build/native-smoke/runtime-receipt.json
             build/native-smoke/smoke-result.txt
           if-no-files-found: warn
+      - name: Retain failed disposable native storage and world
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: failed-disposable-state-${{ matrix.lane }}
+          path: |
+            build/native-smoke/plugins/Slimefun/**/*.db
+            build/native-smoke/plugins/Slimefun/**/*.db-*
+            build/native-smoke/plugins/Slimefun/**/*.sqlite
+            build/native-smoke/plugins/Slimefun/**/*.sqlite-*
+            build/native-smoke/plugins/Slimefun/**/*.sqlite3
+            build/native-smoke/plugins/Slimefun/**/*.sqlite3-*
+            build/native-smoke/smoke-world/**
+            build/native-smoke/world/**
+            build/native-smoke/worlds/**
+            build/native-smoke/runtime-receipt.json
+            build/native-smoke/*.console.log
+          if-no-files-found: warn
+          retention-days: 14
 
   verify:
     name: Verify universal artifact and all native receipts

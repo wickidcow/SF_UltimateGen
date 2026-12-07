@@ -396,7 +396,8 @@ final class FoliaRegionProbe {
                     || StorageCacheUtils.getBlock(at(anchor, 0, -1)) == null
                     || StorageCacheUtils.getBlock(at(anchor, 0, -2)) == null
                     || !activeCrystal(anchor, enderData)) {
-                check(attempt < 120, "Region fixture did not restore");
+                check(attempt < 120, "Region fixture did not restore; replacement readiness: "
+                        + ReplacementProbe.describeReadiness(origin));
                 Bukkit.getRegionScheduler().runDelayed(plugin, anchor,
                         task -> verifyRestart(anchor, otherCx, label, attempt + 1), 2L);
                 return;
