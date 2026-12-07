@@ -17,6 +17,7 @@ from storage_audit import audit_stopped_server, capture_failed_boot
 
 USER_AGENT = "UltimateGenerators-CI/3.0 (https://github.com/wickidcow/SF_UltimateGen)"
 CORE_SHA256 = "1be90c31dd69f42c3508e81b5575d38c57cdc12a9aa03923cf4d6774d1dc5f73"
+CORE_VERSION = "4.1.83"
 LEAF_PIN = 137
 LEAF_URL = "https://dl-data.leafmc.one/leaf/26.2/137/leaf-26.2-137.jar"
 LEAF_SHA256 = "c8ba76e595a9ae79032bb43d9d08a574940e7f9ef01db93fe3055e205e96e1b1"
@@ -220,12 +221,19 @@ def read_log(path):
 RUNTIME_PHASES = ("first", "restart", "creative-enabled", "creative-disabled")
 
 
-def validate_log(log, phase=None, software=None):
+def validate_log(log, phase=None, software=None, *, core_version=CORE_VERSION):
+    if not isinstance(core_version, str) or re.fullmatch(r"4\.1\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?", core_version) is None:
+        raise RuntimeError("Invalid reviewed Legacy descriptor version")
+    # Compare the whole logged version, not a substring: 4.1.83 is not 4.1.830.
+    for action in ("Enabling", "Disabling"):
+        observed = re.findall(r"\b" + action + r" Slimefun v([^\s]+)", log)
+        if observed != [core_version]:
+            raise RuntimeError(f"Unexpected {action.lower()} core version(s): {observed}; expected {core_version}")
     creative = phase in ("creative-enabled", "creative-disabled")
     creative_state = "enabled" if phase == "creative-enabled" else "disabled"
-    for expected in ("Done (", "Enabling Slimefun v4.1.83", "Enabling UltimateGenerators v",
+    for expected in ("Done (", "Enabling UltimateGenerators v",
                      EXPECTED_REGISTRATION, f"Creative Endless Generator production: {creative_state}",
-                     "Disabling UltimateGenerators v", "Disabling Slimefun v"):
+                     "Disabling UltimateGenerators v"):
         if expected not in log:
             raise RuntimeError("Missing runtime marker: " + expected)
     if phase is not None and f"SFUG_NATIVE_PROBE {phase} PASS" not in log:
@@ -287,9 +295,9 @@ def is_leaf_bootstrap(directory, label, software, permitted, exit_code, log):
                           r"Done \(|Enabling Slimefun|Enabling UltimateGenerators|\bERROR\b", log) is None)
 
 
-def boot(directory, label, software):
+def boot(directory, label, software, *, core_version=CORE_VERSION):
     try:
-        return boot_with_leaf_bootstrap(directory, label, software)
+        return boot_with_leaf_bootstrap(directory, label, software, core_version=core_version)
     except Exception as failure:
         # boot_once has already terminated/waited for the child in its finally.
         # Preserve the original error even if secondary evidence cannot be read.
@@ -300,23 +308,23 @@ def boot(directory, label, software):
         raise
 
 
-def boot_with_leaf_bootstrap(directory, label, software):
+def boot_with_leaf_bootstrap(directory, label, software, *, core_version=CORE_VERSION):
     # Leaf's loader may perform one successful config-only bootstrap before
     # the first actual server cycle. Do not count this as gameplay or retry a
     # generic failure. Preserve the original console as separate evidence.
     config = directory / "config" / "leaf-loader.yml"
     permitted = software == "leaf" and label == "first" and not config.exists()
-    if not boot_once(directory, label, software, permitted):
+    if not boot_once(directory, label, software, permitted, core_version=core_version):
         bootstrap_log = directory / "leaf-loader.bootstrap.console.log"
         (directory / "first.console.log").rename(bootstrap_log)
         print("Leaf generated its default loader config; starting full first cycle.")
-        if not boot_once(directory, label, software, False):
+        if not boot_once(directory, label, software, False, core_version=core_version):
             raise RuntimeError("Unexpected repeated Leaf bootstrap")
         return digest(bootstrap_log)
     return None
 
 
-def boot_once(directory, label, software, permit_leaf_bootstrap):
+def boot_once(directory, label, software, permit_leaf_bootstrap, *, core_version=CORE_VERSION):
     log = directory / f"{label}.console.log"
     with log.open("wb") as stream:
         process = subprocess.Popen(
@@ -364,7 +372,7 @@ def boot_once(directory, label, software, permit_leaf_bootstrap):
                     process.kill()
                     process.wait()
             process.stdin.close()
-    validate_log(read_log(log), label, software)
+    validate_log(read_log(log), label, software, core_version=core_version)
     return True
 
 
@@ -380,6 +388,7 @@ def main(argv=None, *, core_candidate=None):
     parser.add_argument("--source", required=True)
     args = parser.parse_args(argv)
     expected_core_sha = CORE_SHA256 if core_candidate is None else core_candidate['sha256']
+    core_version = CORE_VERSION if core_candidate is None else core_candidate['descriptor_version']
     if re.fullmatch(r"[0-9a-f]{64}", expected_core_sha) is None:
         raise RuntimeError("Invalid reviewed core digest")
     if core_candidate is not None and expected_core_sha == CORE_SHA256:
@@ -391,6 +400,15 @@ def main(argv=None, *, core_candidate=None):
     if (digest(args.core) != expected_core_sha or not zipfile.is_zipfile(args.addon)
             or not zipfile.is_zipfile(args.probe)):
         raise RuntimeError("Unexpected core digest or invalid addon JAR")
+    # Validate the actual descriptor before staging any server or loading a plugin.
+    # The version comes from the reviewed pin, not from a user-provided CLI override.
+    with zipfile.ZipFile(args.core) as jar:
+        descriptor = jar.read("plugin.yml").decode("utf-8")
+        names = re.findall(r"(?m)^name:[ \t]*([^\r\n]+)$", descriptor)
+        versions = re.findall(r"(?m)^version:[ \t]*([^\r\n]+)$", descriptor)
+        if ([x.strip().strip("'\"") for x in names] != ["Slimefun"]
+                or [x.strip().strip("'\"") for x in versions] != [core_version]):
+            raise RuntimeError("Reviewed core descriptor identity mismatch")
     directory = args.work.resolve()
     directory.mkdir(parents=True)
     plugins = directory / "plugins"
@@ -417,14 +435,15 @@ def main(argv=None, *, core_candidate=None):
                    core_sha256=digest(args.core), addon_sha256=digest(args.addon),
                    probe_sha256=digest(args.probe), installed_addon_sha256=installed_sha,
                    test_only_folia_descriptor=args.software == "folia",
-                   core_scope="published-v4.1.83" if core_candidate is None else "unpublished-candidate")
+                   core_scope="published-v4.1.83" if core_candidate is None else "unpublished-candidate",
+                   core_descriptor_version=core_version)
     if core_candidate is not None:
         receipt["core_candidate"] = core_candidate
     (directory / "runtime-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
-    bootstrap_sha = boot(directory, "first", args.software)
+    bootstrap_sha = boot(directory, "first", args.software, core_version=core_version)
     receipt["first_storage_sha256"] = audit_stopped_server(directory, "first", args.software)
     (directory / "runtime-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
-    boot(directory, "restart", args.software)
+    boot(directory, "restart", args.software, core_version=core_version)
     receipt["restart_storage_sha256"] = audit_stopped_server(directory, "restart", args.software)
     receipt["leaf_bootstrap_sha256"] = bootstrap_sha
     # Enable only in this isolated fixture, never in the distributed JAR.
@@ -440,12 +459,12 @@ def main(argv=None, *, core_candidate=None):
         raise RuntimeError("Creative opt-in did not change configuration")
     config.write_bytes(enabled_config)
     try:
-        boot(directory, "creative-enabled", args.software)
+        boot(directory, "creative-enabled", args.software, core_version=core_version)
         if config.read_bytes() != enabled_config:
             raise RuntimeError("Creative opt-in configuration changed unexpectedly")
     finally:
         config.write_bytes(default_config)
-    boot(directory, "creative-disabled", args.software)
+    boot(directory, "creative-disabled", args.software, core_version=core_version)
     if config.read_bytes() != default_config:
         raise RuntimeError("Creative default configuration was not restored")
     receipt["creative_config_restored"] = True

@@ -14,6 +14,42 @@ from storage_audit import verify_storage_evidence
 LOCK = pathlib.Path(__file__).resolve().parent.parent / "compatibility" / "candidate-core-lock.json"
 
 
+def validate_lock(lock):
+    require(lock.get("scope") in ("diagnostic-only-current-master-not-a-fix",
+                                  "diagnostic-only-reviewed-core"), "Unsupported candidate scope")
+    core, addon = lock["core"], lock["addon"]
+    require(core.get("repository") == "wickidcow/Slimefun-Legacy"
+            and addon.get("repository") == "wickidcow/SF_UltimateGen", "Unreviewed repository")
+    version = core.get("descriptor_version")
+    require(isinstance(version, str) and re.fullmatch(r"4\.1\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?", version),
+            "Invalid core descriptor version")
+    require(core.get("name") == f"Slimefun-Legacy{version}.jar", "Unexpected core artifact name")
+    require(isinstance(addon.get("name"), str)
+            and re.fullmatch(r"SF_UltimateGenerator3\.0\.[0-9]+\.jar", addon["name"]),
+            "Unexpected addon artifact name")
+    for pin in (core, addon):
+        require(isinstance(pin.get("source"), str) and re.fullmatch(r"[0-9a-f]{40}", pin["source"]),
+                "Invalid source revision")
+        require(isinstance(pin.get("sha256"), str) and re.fullmatch(r"[0-9a-f]{64}", pin["sha256"]),
+                "Invalid artifact digest")
+        for key in ("run_id", "artifact_id", "size"):
+            require(type(pin.get(key)) is int and pin[key] > 0, "Invalid artifact pin: " + key)
+    require(core["sha256"] != CORE_SHA256, "Published core cannot be relabeled")
+    for key in ("probe_sha256", "verification_sha256"):
+        require(isinstance(addon.get(key), str) and re.fullmatch(r"[0-9a-f]{64}", addon[key]),
+                "Invalid internal artifact digest")
+    for key in ("probe_artifact_id", "verification_artifact_id"):
+        require(type(addon.get(key)) is int and addon[key] > 0, "Invalid internal artifact ID")
+    require(set(lock.get("lanes", {})) == {"paper-1.21.11", "paper-26.3", "folia-26.3"},
+            "Incomplete reviewed diagnostic lanes")
+    for name, lane in lock["lanes"].items():
+        software, minecraft = name.split("-", 1)
+        require(lane.get("software") == software and lane.get("minecraft") == minecraft
+                and type(lane.get("build")) is int and lane["build"] > 0
+                and isinstance(lane.get("sha256"), str) and re.fullmatch(r"[0-9a-f]{64}", lane["sha256"]),
+                "Invalid reviewed server pin: " + name)
+
+
 def checked_file(path, pin, label):
     require(path.is_file() and not path.is_symlink(), label + ": expected regular file")
     require(path.stat().st_size == pin["size"] and digest(path) == pin["sha256"],
@@ -24,6 +60,7 @@ def checked_file(path, pin, label):
 
 
 def verify_inputs(lock, root):
+    validate_lock(lock)
     core, addon = lock["core"], lock["addon"]
     require(core["sha256"] != CORE_SHA256, "Candidate must differ from published core")
     core_jar = root / "core" / core["name"]
@@ -61,6 +98,7 @@ def verify_result(lock, lane_name, work):
     expected = {
         "completed": True, "creative_config_restored": True,
         "core_scope": "unpublished-candidate", "core_candidate": core,
+        "core_descriptor_version": core["descriptor_version"],
         "core_sha256": core["sha256"], "source_commit": addon["source"],
         "distribution_name": addon["name"], "addon_sha256": addon["sha256"],
         "probe_sha256": addon["probe_sha256"], "software": lane["software"],
@@ -78,10 +116,11 @@ def verify_result(lock, lane_name, work):
     for phase in RUNTIME_PHASES:
         log = work / f"{phase}.console.log"
         require(digest(log) == receipt[f"{phase}_log_sha256"], "Changed candidate console " + phase)
-        validate_log(log.read_text(encoding="utf-8", errors="replace"), phase, lane["software"])
+        validate_log(log.read_text(encoding="utf-8", errors="replace"), phase, lane["software"],
+                     core_version=core["descriptor_version"])
     return {"status": "DIAGNOSTIC_PASS", "scope": lock["scope"], "lane": lane_name,
             "core": core, "addon": addon, "receipt": receipt,
-            "limitations": "Current master baseline only. Not a core fix, release approval, or Folia admission."}
+            "limitations": "Reviewed unpublished core diagnostic only. Not release approval or Folia admission."}
 
 
 def main():
@@ -91,7 +130,7 @@ def main():
     parser.add_argument("--work", type=pathlib.Path, required=True)
     args = parser.parse_args()
     lock = json.loads(LOCK.read_text())
-    require(lock["scope"] == "diagnostic-only-current-master-not-a-fix", "Unsupported candidate scope")
+    validate_lock(lock)
     require(args.lane in lock["lanes"], "Unreviewed server lane")
     core, addon, probe = verify_inputs(lock, args.inputs)
     lane = lock["lanes"][args.lane]

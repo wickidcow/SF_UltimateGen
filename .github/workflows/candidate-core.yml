@@ -42,9 +42,11 @@ jobs:
       - name: Read reviewed pin manifest
         id: pins
         run: |
-          python3 - <<'PY'
+          PYTHONPATH=scripts python3 - <<'PY'
           import json, os
+          from candidate_core import validate_lock
           lock = json.load(open("compatibility/candidate-core-lock.json"))
+          validate_lock(lock)
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               for prefix in ("core", "addon"):
                   for key in ("repository", "run_id", "artifact_id", "name", "source"):
@@ -74,6 +76,24 @@ jobs:
           name: ${{ steps.pins.outputs.core_name }}
           github-token: ${{ secrets.LEGACY_ACTIONS_READ_TOKEN || github.token }}
           path: inputs/core/
+      - name: Verify the reviewed successful addon baseline run and artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ADDON_REPO: ${{ steps.pins.outputs.addon_repository }}
+          ADDON_RUN: ${{ steps.pins.outputs.addon_run_id }}
+          ADDON_SOURCE: ${{ steps.pins.outputs.addon_source }}
+          ADDON_NAME: ${{ steps.pins.outputs.addon_name }}
+          ADDON_ARTIFACT: ${{ steps.pins.outputs.addon_artifact_id }}
+          PROBE_ARTIFACT: ${{ steps.pins.outputs.probe_id }}
+          VERIFICATION_ARTIFACT: ${{ steps.pins.outputs.verification_id }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$ADDON_REPO/actions/runs/$ADDON_RUN" > addon-run.json
+          jq -e --arg sha "$ADDON_SOURCE" '.head_sha == $sha and .conclusion == "success"' addon-run.json
+          gh api "repos/$ADDON_REPO/actions/runs/$ADDON_RUN/artifacts" > addon-artifacts.json
+          jq -e --argjson id "$ADDON_ARTIFACT" --arg name "$ADDON_NAME" '.artifacts | any(.id == $id and .name == $name and .expired == false)' addon-artifacts.json
+          jq -e --argjson id "$PROBE_ARTIFACT" '.artifacts | any(.id == $id and .name == "ci-only-runtime-inputs" and .expired == false)' addon-artifacts.json
+          jq -e --argjson id "$VERIFICATION_ARTIFACT" '.artifacts | any(.id == $id and .name == "universal-verification.json" and .expired == false)' addon-artifacts.json
       - name: Retrieve exact previously qualified raw addon
         uses: actions/download-artifact@v8
         with:
@@ -109,6 +129,8 @@ jobs:
             compatibility/candidate-core-lock.json
             core-run.json
             core-artifacts.json
+            addon-run.json
+            addon-artifacts.json
             build/candidate-smoke/*.console.log
             build/candidate-smoke/storage-*.json
             build/candidate-smoke/runtime-receipt.json

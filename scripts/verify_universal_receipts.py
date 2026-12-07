@@ -7,7 +7,7 @@ import re
 import zipfile
 
 from storage_audit import verify_storage_evidence
-from paper_smoke import CORE_SHA256, FOLIA_SHA256, LEAF_PIN, LEAF_SHA256, LEAF_URL, RUNTIME_PHASES, digest, validate_log
+from paper_smoke import CORE_SHA256, CORE_VERSION, FOLIA_SHA256, LEAF_PIN, LEAF_SHA256, LEAF_URL, RUNTIME_PHASES, digest, validate_log
 
 EXPECTED_LANES = {
     "paper-1.21.11": ("paper", "1.21.11", None),
@@ -50,6 +50,7 @@ def verify_receipts(source, addon, expected_sha, root):
                 and receipt.get("addon_sha256") == expected_sha
                 and receipt.get("core_sha256") == CORE_SHA256
                 and receipt.get("core_scope") == "published-v4.1.83"
+                and receipt.get("core_descriptor_version") == CORE_VERSION
                 and "core_candidate" not in receipt, lane + ": source/artifact/published core mismatch")
         require(receipt.get("software") == software and receipt.get("minecraft") == minecraft,
                 lane + ": incorrect server")
@@ -95,7 +96,8 @@ def verify_receipts(source, addon, expected_sha, root):
                        "creative_opt_in_out_verified": True,
                        "replacement_storage_verified": True}
     return {"status": "PASS", "source_commit": source, "distribution": addon.name,
-            "sha256": expected_sha, "core_sha256": CORE_SHA256, "probe_sha256": probe_sha,
+            "sha256": expected_sha, "core_sha256": CORE_SHA256, "core_descriptor_version": CORE_VERSION,
+            "probe_sha256": probe_sha,
             "native_lanes": lanes,
             "limitations": "Folia fixture-only; no production admission, future-version certification or historical migration."}
 
