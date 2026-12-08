@@ -1,0 +1,5 @@
+# Creative generators are intentionally unavailable for production by default.
+# Setting this to true permits administrator-distributed Endless Generators to
+# generate power from redstone. This does not add any survival crafting recipe.
+# Restart the server after changing this option.
+creative-endless-generator: false
