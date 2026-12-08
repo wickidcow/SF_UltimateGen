@@ -576,6 +576,20 @@ public final class RuntimeProbe extends JavaPlugin {
                     && reactor.getChargeLong(location, nativeData) == charge,
                     "Idle Generator-mode thermal reactor consumed fuel with insufficient buffer room");
         }
+        String validCharge = nativeData.getData("energy-charge");
+        try {
+            for (String invalid : new String[] {"not-a-number", "-1", Long.toString(capacity + 1L)}) {
+                nativeData.setData("energy-charge", invalid);
+                check(reactor.getGeneratedOutputLong(location, nativeData) == 0
+                        && reactor.getMachineProcessor().getOperation(location) == null
+                        && amount(menu, 19) + amount(port, 19) == 2
+                        && amount(menu, 25) + amount(port, 25) == 48
+                        && invalid.equals(nativeData.getData("energy-charge")),
+                        "Invalid thermal charge consumed idle fuel or rewrote stored state");
+            }
+        } finally {
+            nativeData.setData("energy-charge", validCharge);
+        }
         // Production mode intentionally permits starting a fuel cycle
         // with a full energy buffer. Preserve that native distinction.
         reactor.setCharge(location, capacity, nativeData);
@@ -594,7 +608,8 @@ public final class RuntimeProbe extends JavaPlugin {
         }
         check(operation.getProgress() == 0 && amount(menu, 25) + amount(port, 25) == 48,
                 "Full buffer advanced fuel or consumed coolant");
-        reactor.setCharge(location, 0L, nativeData);
+        // Exactly one tick of free buffer room must admit native progression.
+        reactor.setCharge(location, capacity - reactor.getEnergyProduction(), nativeData);
         // Check a stale physical port does not expose its cached menu or take fuel.
         Material portMaterial = portLocation.getBlock().getType();
         portLocation.getBlock().setType(Material.STONE, false);
@@ -602,6 +617,7 @@ public final class RuntimeProbe extends JavaPlugin {
                 && operation.getProgress() == 1 && amount(port, 25) == 48,
                 "Stale access-port material did not fail closed");
         portLocation.getBlock().setType(portMaterial, false);
+        reactor.setCharge(location, 0L, nativeData);
         driveThermal(world, location, data, reactor, menu, port, operation, 448L);
     }
 

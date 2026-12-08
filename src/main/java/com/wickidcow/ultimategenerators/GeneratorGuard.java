@@ -31,8 +31,13 @@ final class GeneratorGuard {
         if (generator.getMachineProcessor().getOperation(location) != null) return true;
         long capacity = generator.getCapacityLong();
         if (capacity <= 0L) return true;
-        long charge = generator.getChargeLong(location, data);
-        return charge >= 0L && charge <= capacity
-                && capacity - charge >= generator.getEnergyProduction();
+        try {
+            return FuelAdmission.hasRoom(capacity, generator.getChargeLong(location, data),
+                    generator.getEnergyProduction());
+        } catch (NumberFormatException invalidCharge) {
+            // A malformed stored charge is not an empty buffer. Retain the
+            // original data and ingredient for explicit storage recovery.
+            return false;
+        }
     }
 }

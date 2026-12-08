@@ -89,7 +89,7 @@ final class ThermalNeutronReactor extends Reactor {
             } catch (NumberFormatException invalidCharge) {
                 return 0;
             }
-            if (charge < 0L || charge > capacity || capacity - charge < getEnergyProduction()) {
+            if (!FuelAdmission.hasRoom(capacity, charge, getEnergyProduction())) {
                 return 0;
             }
         }

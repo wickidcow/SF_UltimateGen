@@ -83,6 +83,20 @@ final class IdleFuelProbe {
         check(generator.getMachineProcessor().getOperation(location) == null,
                 "Idle admission fixture already had an operation");
         long capacity = generator.getCapacityLong();
+        String previousCharge = nativeData.getData("energy-charge");
+        try {
+            for (String invalid : new String[] {"not-a-number", "-1", Long.toString(capacity + 1L)}) {
+                nativeData.setData("energy-charge", invalid);
+                check(output(generator, location, data) == 0
+                        && generator.getMachineProcessor().getOperation(location) == null
+                        && same(menu.getItemInSlot(slot), before)
+                        && invalid.equals(nativeData.getData("energy-charge")),
+                        generator.getId() + ": invalid idle charge consumed fuel or rewrote storage");
+            }
+        } finally {
+            if (previousCharge == null) nativeData.removeData("energy-charge");
+            else nativeData.setData("energy-charge", previousCharge);
+        }
         for (long charge : new long[] {capacity - generator.getEnergyProduction() + 1L, capacity}) {
             generator.setCharge(location, charge, nativeData);
             for (int i = 0; i < 3; i++) {
