@@ -405,6 +405,55 @@ jobs:
             build/connected-craft/connected-receipt.json
           if-no-files-found: warn
 
+  verify-current-candidate:
+    name: Verify complete corrected-core diagnostic matrix
+    if: github.repository == 'wickidcow/SF_UltimateGen' && github.ref == 'refs/heads/feat/legacy-generator-foundation' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: [build, current-candidate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.build.outputs.jar_name }}
+          path: dist/
+      - uses: actions/download-artifact@v8
+        with:
+          name: ci-only-runtime-inputs
+          path: ci-inputs/
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: current-candidate-*
+          path: current-receipts/
+          merge-multiple: false
+      - name: Revalidate exact current artifact and every corrected-core receipt
+        env:
+          ADDON_NAME: ${{ needs.build.outputs.jar_name }}
+          ADDON_SHA: ${{ needs.build.outputs.addon_sha256 }}
+          PROBE_SHA: ${{ needs.build.outputs.probe_sha256 }}
+        run: |
+          set -euo pipefail
+          PYTHONPATH=scripts python3 - <<'PY'
+          import json, os, pathlib, subprocess
+          from candidate_core import LOCK
+          from current_candidate import verify_current_artifacts, verify_matrix
+          source = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          current, _ = verify_current_artifacts(json.loads(LOCK.read_text()),
+              pathlib.Path("dist") / os.environ["ADDON_NAME"], pathlib.Path("ci-inputs"),
+              source, os.environ["ADDON_SHA"], os.environ["PROBE_SHA"])
+          result = verify_matrix(current, pathlib.Path("current-receipts"))
+          pathlib.Path("current-candidate-matrix.json").write_text(json.dumps(result, indent=2) + "\n")
+          PY
+          cat current-candidate-matrix.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: current-candidate-matrix
+          path: current-candidate-matrix.json
+          if-no-files-found: error
+          archive: false
+
   verify:
     name: Verify universal artifact and all native receipts
     needs: [build, native, connected]

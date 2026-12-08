@@ -7,11 +7,11 @@ import re
 import zipfile
 
 import paper_smoke
-from candidate_core import LOCK, checked_file, validate_lock, verify_result
+from candidate_core import LOCK, checked_file, validate_lock, verify_core_provenance, verify_result
 from verify_universal_receipts import require, valid_sha
 
 
-def verify_current_inputs(lock, core, addon, probe_dir, source, addon_sha, probe_sha):
+def verify_current_artifacts(lock, addon, probe_dir, source, addon_sha, probe_sha):
     validate_lock(lock)
     require(re.fullmatch(r"[0-9a-f]{40}", source) is not None, "Invalid current addon source")
     require(valid_sha(addon_sha) and valid_sha(probe_sha), "Missing same-run build digests")
@@ -20,8 +20,6 @@ def verify_current_inputs(lock, core, addon, probe_dir, source, addon_sha, probe
     require((probe_dir / "reproducibility.txt").read_text().strip()
             == "PASS: independently rebuilt baseline JAR and probe are byte-identical.",
             "Missing reproducible same-run build evidence")
-    require(core.name == lock["core"]["name"], "Unexpected core filename")
-    checked_file(core, lock["core"], "Reviewed core")
     version = re.fullmatch(r"SF_UltimateGenerator(3\.0\.[0-9]+)\.jar", addon.name)
     require(version is not None, "Unexpected same-run distribution filename")
     probe = probe_dir / "UltimateGeneratorsRuntimeProbe.jar"
@@ -48,6 +46,52 @@ def verify_current_inputs(lock, core, addon, probe_dir, source, addon_sha, probe
                   "name": addon.name, "sha256": addon_sha, "probe_sha256": probe_sha},
     }
     return current, probe
+
+
+def verify_current_inputs(lock, core, addon, probe_dir, source, addon_sha, probe_sha):
+    current, probe = verify_current_artifacts(lock, addon, probe_dir, source, addon_sha, probe_sha)
+    require(core.name == lock["core"]["name"], "Unexpected core filename")
+    checked_file(core, lock["core"], "Reviewed core")
+    return current, probe
+
+
+def verify_matrix(current, root):
+    """Revalidate every retained lane rather than trusting job names or PASS text."""
+    require(current.get("scope") == "diagnostic-only-current-addon-reviewed-core",
+            "Unexpected current-addon matrix scope")
+    expected = {"current-candidate-" + lane for lane in current["lanes"]}
+    require(root.is_dir() and {entry.name for entry in root.iterdir()} == expected,
+            "Incomplete or unexpected corrected-core matrix evidence")
+    lanes = {}
+    core = current["core"]
+    for lane in sorted(current["lanes"]):
+        directory = root / ("current-candidate-" + lane)
+        require(directory.is_dir() and not directory.is_symlink(), "Invalid candidate evidence directory")
+        provenance = json.loads((directory / "compatibility/candidate-core-lock.json").read_text())
+        validate_lock(provenance)
+        require(provenance["core"] == core and provenance["lanes"] == current["lanes"],
+                lane + ": reviewed core/server pin changed")
+        verify_core_provenance(provenance, json.loads((directory / "current-core-run.json").read_text()),
+                               json.loads((directory / "current-core-checkout.json").read_text()))
+        artifacts = json.loads((directory / "current-core-artifacts.json").read_text())["artifacts"]
+        matches = [artifact for artifact in artifacts if artifact.get("id") == core["artifact_id"]]
+        require(len(matches) == 1 and matches[0].get("name") == core["name"]
+                and matches[0].get("expired") is False
+                and matches[0].get("digest") == "sha256:" + core["sha256"],
+                lane + ": core artifact provenance mismatch")
+        work = directory / "build/current-candidate-smoke"
+        result = verify_result(current, lane, work)
+        saved = json.loads((work / "current-candidate-verification.json").read_text())
+        require(saved == result, lane + ": retained verification receipt changed")
+        lanes[lane] = {
+            "verification_sha256": paper_smoke.digest(work / "current-candidate-verification.json"),
+            "runtime_receipt_sha256": paper_smoke.digest(work / "runtime-receipt.json"),
+            "server_build": result["receipt"]["server_build"],
+            "server_sha256": result["receipt"]["server_sha256"],
+        }
+    return {"status": "DIAGNOSTIC_MATRIX_PASS", "scope": current["scope"],
+            "core": core, "addon": current["addon"], "lanes": lanes,
+            "limitations": "Unpublished corrected-core diagnostics only. No stable release or Folia admission."}
 
 
 def main():

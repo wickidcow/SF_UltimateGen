@@ -7,8 +7,8 @@ import re
 import zipfile
 
 import paper_smoke
-from paper_smoke import CORE_SHA256, RUNTIME_PHASES, digest, validate_log
-from verify_universal_receipts import require
+from paper_smoke import CORE_SHA256, LEAF_URL, RUNTIME_PHASES, digest, validate_log
+from verify_universal_receipts import require, valid_sha
 from storage_audit import verify_storage_evidence
 
 LOCK = pathlib.Path(__file__).resolve().parent.parent / "compatibility" / "candidate-core-lock.json"
@@ -159,9 +159,23 @@ def verify_result(lock, lane_name, work):
     for key, value in expected.items():
         require(receipt.get(key) == value, "Candidate receipt mismatch: " + key)
     if lane["software"] == "folia":
-        require(receipt["installed_addon_sha256"] != addon["sha256"], "Missing private Folia fixture")
+        require(valid_sha(receipt.get("installed_addon_sha256"))
+                and receipt["installed_addon_sha256"] != addon["sha256"], "Missing private Folia fixture")
     else:
         require(receipt["installed_addon_sha256"] == addon["sha256"], "Changed installed distribution")
+    bootstrap = work / "leaf-loader.bootstrap.console.log"
+    bootstrap_sha = receipt.get("leaf_bootstrap_sha256")
+    if bootstrap_sha is not None:
+        require(lane["software"] == "leaf" and valid_sha(bootstrap_sha) and bootstrap.is_file()
+                and digest(bootstrap) == bootstrap_sha, "Invalid candidate Leaf loader evidence")
+    else:
+        require(not bootstrap.exists(), "Unrecorded candidate loader bootstrap log")
+    if lane["software"] == "leaf":
+        require(receipt.get("server_url") == LEAF_URL
+                and receipt.get("pin_evidence") == "47594154524/15964286003",
+                "Candidate Leaf download identity mismatch")
+    require((work / "smoke-result.txt").read_text(encoding="utf-8").startswith(
+            f"PASS: four {lane['software']} boots,"), "Missing native candidate pass result")
     verify_storage_evidence(work, receipt, lane["software"])
     for phase in RUNTIME_PHASES:
         log = work / f"{phase}.console.log"

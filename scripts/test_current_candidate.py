@@ -4,9 +4,10 @@ import pathlib
 import tempfile
 import unittest
 import zipfile
+from unittest.mock import patch
 
 from candidate_core import LOCK
-from current_candidate import verify_current_inputs
+from current_candidate import verify_current_inputs, verify_matrix
 from paper_smoke import digest
 
 
@@ -79,6 +80,76 @@ class CurrentCandidateInputsTest(unittest.TestCase):
                 self.write_jar(self.addon, descriptor, production=True)
                 with self.assertRaises(RuntimeError):
                     self.verify()
+
+
+    def test_matrix_rejects_missing_lane_and_altered_retained_receipt(self):
+        current, _ = self.verify()
+        root = pathlib.Path(self.temp.name) / "matrix"
+        root.mkdir()
+        core = current["core"]
+        # Real aggregate file/provenance checks; stub only the existing native
+        # log/storage validator to isolate the matrix orchestration contract.
+        with self.assertRaises(RuntimeError):
+            verify_matrix(current, root)
+        provenance = core["provenance"]
+        run = {"id": core["run_id"], "name": "Build Slimefun Legacy", "conclusion": "success",
+               "event": "pull_request", "head_branch": provenance["branch"],
+               "head_sha": provenance["head_source"],
+               "repository": {"id": provenance["repository_id"]},
+               "head_repository": {"id": provenance["repository_id"]},
+               "pull_requests": [{"number": provenance["pull_request"],
+                                  "head": {"ref": provenance["branch"],
+                                           "repo": {"id": provenance["repository_id"]}},
+                                  "base": {"ref": "master",
+                                           "repo": {"id": provenance["repository_id"]}}}]}
+        checkout = {"sha": core["source"], "tree": {"sha": provenance["tree"]},
+                    "parents": [{"sha": provenance["base_source"]},
+                                {"sha": provenance["head_source"]}]}
+        artifacts = {"artifacts": [{"id": core["artifact_id"], "name": core["name"],
+                                   "expired": False, "digest": "sha256:" + core["sha256"]}]}
+
+        def fixture_result(pin, lane, work):
+            receipt = json.loads((work / "runtime-receipt.json").read_text())
+            return {"status": "DIAGNOSTIC_PASS", "scope": pin["scope"], "lane": lane,
+                    "core": pin["core"], "addon": pin["addon"], "receipt": receipt}
+
+        for lane, details in current["lanes"].items():
+            directory = root / ("current-candidate-" + lane)
+            work = directory / "build/current-candidate-smoke"
+            work.mkdir(parents=True)
+            (directory / "compatibility").mkdir()
+            for name, value in (("compatibility/candidate-core-lock.json", self.lock),
+                                ("current-core-run.json", run),
+                                ("current-core-checkout.json", checkout),
+                                ("current-core-artifacts.json", artifacts)):
+                (directory / name).write_text(json.dumps(value))
+            receipt = {"server_build": details["build"], "server_sha256": details["sha256"]}
+            (work / "runtime-receipt.json").write_text(json.dumps(receipt))
+            (work / "current-candidate-verification.json").write_text(
+                json.dumps(fixture_result(current, lane, work)))
+        with patch("current_candidate.verify_result", side_effect=fixture_result) as validator:
+            result = verify_matrix(current, root)
+            self.assertEqual("DIAGNOSTIC_MATRIX_PASS", result["status"])
+            self.assertEqual(set(current["lanes"]), set(result["lanes"]))
+            self.assertEqual(6, validator.call_count)
+            target = root / "current-candidate-leaf-26.2/build/current-candidate-smoke"
+            saved = target / "current-candidate-verification.json"
+            original = saved.read_text()
+            saved.write_text(json.dumps(dict(json.loads(original), status="PASS")))
+            with self.assertRaises(RuntimeError):
+                verify_matrix(current, root)
+            saved.write_text(original)
+            artifact_path = root / "current-candidate-leaf-26.2/current-core-artifacts.json"
+            altered = copy.deepcopy(artifacts)
+            altered["artifacts"][0]["digest"] = "sha256:" + "e" * 64
+            artifact_path.write_text(json.dumps(altered))
+            with self.assertRaises(RuntimeError):
+                verify_matrix(current, root)
+            artifact_path.write_text(json.dumps(artifacts))
+            extra = root / "current-candidate-unknown"
+            extra.mkdir()
+            with self.assertRaises(RuntimeError):
+                verify_matrix(current, root)
 
 
 if __name__ == "__main__":
