@@ -566,7 +566,7 @@ public final class RuntimeProbe extends JavaPlugin {
         // Idle Generator mode must leave all fuel untouched when the
         // buffer is full or one joule short of a complete paid tick.
         nativeData.setData("reactor-mode", "generator");
-        long capacity = reactor.getCapacityLong(location, nativeData);
+        long capacity = reactor.getCapacityLong();
         for (long charge : new long[] {capacity, capacity - reactor.getEnergyProduction() + 1L}) {
             reactor.setCharge(location, charge, nativeData);
             check(reactor.getGeneratedOutputLong(location, nativeData) == 0

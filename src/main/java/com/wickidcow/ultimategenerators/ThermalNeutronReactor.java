@@ -80,7 +80,9 @@ final class ThermalNeutronReactor extends Reactor {
         // with a full buffer, and existing operations/byproducts stay native.
         if (getMachineProcessor().getOperation(location) == null
                 && getReactorMode(location) == ReactorMode.GENERATOR) {
-            long capacity = getCapacityLong(location, data);
+            // The reactor has a fixed capacity. Use the published v4.1.83 API,
+            // which does not yet expose the location-aware capacity overload.
+            long capacity = getCapacityLong();
             long charge;
             try {
                 charge = getChargeLong(location, data);
