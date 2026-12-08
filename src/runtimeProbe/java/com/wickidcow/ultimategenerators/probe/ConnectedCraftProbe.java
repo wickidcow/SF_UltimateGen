@@ -79,14 +79,19 @@ final class ConnectedCraftProbe implements Listener {
                 verify(player, profile.get(), "SFUG_BIOFUEL_PELLET", 1);
                 verify(player, profile.get(), "SFUG_GLASS_ELECTRICITY_TRANSMITTER", 4);
                 ConnectedCrystalProbe.run(plugin, player);
-                ConnectedReactorMenuProbe.run(plugin, player);
             } finally {
                 player.closeInventory();
                 player.getInventory().clear();
                 player.removeAttachment(attachment);
             }
-            passed = true;
-            plugin.getLogger().info("SFUG_CONNECTED_CRAFT PASS");
+            ConnectedReactorMenuProbe.run(plugin, player).whenComplete((ignored, failure) -> {
+                if (failure != null) {
+                    fail(failure);
+                } else {
+                    passed = true;
+                    plugin.getLogger().info("SFUG_CONNECTED_CRAFT PASS");
+                }
+            });
         } catch (Throwable failure) {
             fail(failure);
         }

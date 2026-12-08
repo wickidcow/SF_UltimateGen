@@ -71,7 +71,27 @@ final class ThermalNeutronReactor extends Reactor {
      */
     @Override
     public int getGeneratedOutput(Location location, ASlimefunDataContainer data) {
-        return liveOwned(location, data) ? super.getGeneratedOutput(location, data) : 0;
+        if (!liveOwned(location, data)) {
+            return 0;
+        }
+        // Native Reactor burns its next fuel before checking buffer room.
+        // Do not consume an idle Generator-mode ingredient that cannot
+        // progress even one paid tick. Production mode deliberately works
+        // with a full buffer, and existing operations/byproducts stay native.
+        if (getMachineProcessor().getOperation(location) == null
+                && getReactorMode(location) == ReactorMode.GENERATOR) {
+            long capacity = getCapacityLong(location, data);
+            long charge;
+            try {
+                charge = getChargeLong(location, data);
+            } catch (NumberFormatException invalidCharge) {
+                return 0;
+            }
+            if (charge < 0L || charge > capacity || capacity - charge < getEnergyProduction()) {
+                return 0;
+            }
+        }
+        return super.getGeneratedOutput(location, data);
     }
 
     @Override

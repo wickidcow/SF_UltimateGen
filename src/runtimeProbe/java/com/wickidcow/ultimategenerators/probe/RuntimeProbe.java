@@ -563,9 +563,27 @@ public final class RuntimeProbe extends JavaPlugin {
                 && amount(menu, 19) + amount(port, 19) == 2,
                 "Blocked reactor and port outputs consumed fuel");
         port.replaceExistingItem(40, null);
+        // Idle Generator mode must leave all fuel untouched when the
+        // buffer is full or one joule short of a complete paid tick.
+        nativeData.setData("reactor-mode", "generator");
+        long capacity = reactor.getCapacityLong(location, nativeData);
+        for (long charge : new long[] {capacity, capacity - reactor.getEnergyProduction() + 1L}) {
+            reactor.setCharge(location, charge, nativeData);
+            check(reactor.getGeneratedOutputLong(location, nativeData) == 0
+                    && reactor.getMachineProcessor().getOperation(location) == null
+                    && amount(menu, 19) + amount(port, 19) == 2
+                    && amount(menu, 25) + amount(port, 25) == 48
+                    && reactor.getChargeLong(location, nativeData) == charge,
+                    "Idle Generator-mode thermal reactor consumed fuel with insufficient buffer room");
+        }
+        // Production mode intentionally permits starting a fuel cycle
+        // with a full energy buffer. Preserve that native distinction.
+        reactor.setCharge(location, capacity, nativeData);
+        nativeData.setData("reactor-mode", "production");
         check(reactor.getGeneratedOutputLong(location, nativeData) == 0
                 && amount(menu, 19) + amount(port, 19) == 1,
-                "Port-fed reactor did not start exactly one uranium");
+                "Full Production-mode port-fed reactor did not start exactly one uranium");
+        nativeData.setData("reactor-mode", "generator");
         var operation = Objects.requireNonNull(reactor.getMachineProcessor().getOperation(location));
         check(operation.getTotalTicks() == 2400 && operation.getProgress() == 0,
                 "Native thermal fuel operation duration mismatch");
