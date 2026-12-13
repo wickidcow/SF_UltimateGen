@@ -83,6 +83,43 @@ def download_paper(directory, version, pin):
             "server_sha256": actual, "server_url": artifact["url"], "channel": "stable"}
 
 
+def validate_reviewed_paper(pin):
+    # Only the exact independently reviewed integration-candidate launcher.
+    # Do not extend choose_build's STABLE selection to arbitrary ALPHA builds.
+    expected = "0836f9303b8a4e5b251c6029965f81447105d6123247a9e53ed9c212a47a6bea"
+    url = f"https://fill-data.papermc.io/v1/objects/{expected}/paper-26.4-64.jar"
+    if not isinstance(pin, dict) or pin != {
+        "software": "paper", "minecraft": "26.4", "build": 64,
+        "sha256": expected, "size": 55684716, "channel": "ALPHA", "url": url,
+        "pin_source": "https://github.com/wickidcow/Slimefun-Legacy/blob/"
+                      "d292651344294a522132d04d666e18ca5acb7d5d/"
+                      "compatibility/paper-26.4-final-build64.json",
+    }:
+        raise RuntimeError("Unreviewed experimental Paper launcher pin")
+
+
+def download_reviewed_paper(directory, pin):
+    validate_reviewed_paper(pin)
+    target = directory / "paper.jar"
+    # Bounded read of the exact launcher: no fallback or unbounded artifact.
+    remaining = pin["size"]
+    with fetch(pin["url"]) as source, target.open("xb") as output:
+        while remaining:
+            block = source.read(min(remaining, 1024 * 1024))
+            if not block:
+                raise RuntimeError("Truncated experimental Paper launcher")
+            output.write(block)
+            remaining -= len(block)
+        if source.read(1):
+            raise RuntimeError("Oversized experimental Paper launcher")
+    if digest(target) != pin["sha256"] or not zipfile.is_zipfile(target):
+        raise RuntimeError("Experimental Paper launcher checksum or JAR validation failed")
+    return {"software": "paper", "minecraft": "26.4", "server_build": pin["build"],
+            "server_sha256": pin["sha256"], "server_url": pin["url"],
+            "upstream_checksum_algorithm": "sha256", "upstream_checksum": pin["sha256"],
+            "channel": "ALPHA", "pin_source": pin["pin_source"]}
+
+
 def purpur_checksum(metadata, version, pin):
     # Purpur's official version/build endpoint publishes a build-specific MD5.
     # Prefer a published SHA-256 if available; record both the upstream checksum
@@ -376,9 +413,9 @@ def boot_once(directory, label, software, permit_leaf_bootstrap, *, core_version
     return True
 
 
-def main(argv=None, *, core_candidate=None):
+def main(argv=None, *, core_candidate=None, reviewed_paper=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--minecraft", required=True, choices=("1.21.11", "26.2", "26.3"))
+    parser.add_argument("--minecraft", required=True, choices=("1.21.11", "26.2", "26.3", "26.4"))
     parser.add_argument("--software", choices=("paper", "purpur", "folia", "leaf"), default="paper")
     parser.add_argument("--server-build", "--paper-build", dest="server_build", type=int)
     parser.add_argument("--core", type=pathlib.Path, required=True)
@@ -387,6 +424,14 @@ def main(argv=None, *, core_candidate=None):
     parser.add_argument("--work", type=pathlib.Path, required=True)
     parser.add_argument("--source", required=True)
     args = parser.parse_args(argv)
+    if args.minecraft == "26.4":
+        if (core_candidate is None or core_candidate.get("descriptor_version") != "4.1.84"
+                or args.software != "paper" or reviewed_paper is None
+                or args.server_build != reviewed_paper.get("build")):
+            raise RuntimeError("26.4 is admitted only to the reviewed unpublished v84 Paper diagnostic")
+        validate_reviewed_paper(reviewed_paper)
+    elif reviewed_paper is not None:
+        raise RuntimeError("Experimental Paper pin cannot replace an existing stable lane")
     expected_core_sha = CORE_SHA256 if core_candidate is None else core_candidate['sha256']
     core_version = CORE_VERSION if core_candidate is None else core_candidate['descriptor_version']
     if re.fullmatch(r"[0-9a-f]{64}", expected_core_sha) is None:
@@ -430,7 +475,8 @@ def main(argv=None, *, core_candidate=None):
         "max-players=1\nspawn-protection=0\nview-distance=2\nsimulation-distance=2\n"
         "pause-when-empty-seconds=-1\nenable-query=false\nenable-rcon=false\n", encoding="utf-8")
     downloader = {"paper": download_paper, "purpur": download_purpur, "folia": download_folia, "leaf": download_leaf}[args.software]
-    receipt = downloader(directory, args.minecraft, args.server_build)
+    receipt = (download_reviewed_paper(directory, reviewed_paper) if reviewed_paper is not None
+               else downloader(directory, args.minecraft, args.server_build))
     receipt.update(source_commit=args.source, distribution_name=args.addon.name,
                    core_sha256=digest(args.core), addon_sha256=digest(args.addon),
                    probe_sha256=digest(args.probe), installed_addon_sha256=installed_sha,
