@@ -90,3 +90,21 @@ tasks.register<Jar>("runtimeProbeJar") {
     destinationDirectory.set(layout.buildDirectory.dir("runtime-probe"))
     archiveFileName.set("UltimateGeneratorsRuntimeProbe.jar")
 }
+
+// Test-only active-fuel witness. Never included in the distributable addon.
+val compileFuelWitness = tasks.register<JavaCompile>("compileFuelWitness") {
+    source(fileTree("src/fuelWitness/java") { include("**/*.java") })
+    classpath = sourceSets.main.get().compileClasspath
+    destinationDirectory.set(layout.buildDirectory.dir("classes/fuelWitness"))
+    javaCompiler.set(javaToolchains.compilerFor {
+        languageVersion.set(JavaLanguageVersion.of(25))
+    })
+}
+
+tasks.register<Jar>("fuelWitnessJar") {
+    dependsOn(compileFuelWitness)
+    from(compileFuelWitness.flatMap { it.destinationDirectory })
+    from("src/fuelWitness/resources")
+    destinationDirectory.set(layout.buildDirectory.dir("fuel-witness"))
+    archiveFileName.set("UltimateGeneratorsFuelWitness.jar")
+}
