@@ -74,18 +74,21 @@ jobs:
         with:
           run-id: 49208746259
           name: SF_UltimateGenerator3.0.0.jar
+          github-token: ${{ github.token }}
           path: inputs/addon/
       - name: Download exact source-matched native probe
         uses: actions/download-artifact@v8
         with:
           run-id: 49208746259
           name: ci-only-runtime-inputs
+          github-token: ${{ github.token }}
           path: inputs/probe/
       - name: Download successful corrected-core matrix evidence
         uses: actions/download-artifact@v8
         with:
           run-id: 49208746259
           name: current-candidate-matrix.json
+          github-token: ${{ github.token }}
           path: inputs/verification/
       - name: Run one exact-core/native lane without rebuilding or publishing
         env:
