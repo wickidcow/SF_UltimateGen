@@ -30,7 +30,7 @@
     "probe_artifact_id": 16715971570,
     "probe_sha256": "89725284444dff82c917ccef8bf0b8ad2b92058f4baa7437fd1942e2ab8778c5",
     "verification_artifact_id": 16714929512,
-    "verification_sha256": "1355a491c41c0dfca0aaf9d4da0f04d2dba489fb6f0c927d13304bf576c6965"
+    "verification_sha256": "1355a491c41c0dfca0aaf9d4da0f04d2dba489fb6f0c927d13304bf576c6965a"
   },
   "lanes": {
     "paper-1.21.11": {
