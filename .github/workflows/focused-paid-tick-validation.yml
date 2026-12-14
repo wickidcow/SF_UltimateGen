@@ -1,0 +1,117 @@
+name: UltimateGenerators focused paid-tick qualification
+
+on:
+  push:
+    branches: ['fix/ug-paid-tick-bonus-conservation']
+    paths:
+      - '.github/workflows/focused-paid-tick-validation.yml'
+      - 'src/main/java/com/wickidcow/ultimategenerators/FuelAdmission.java'
+      - 'src/main/java/com/wickidcow/ultimategenerators/CrystalFuelGenerator.java'
+      - 'src/main/java/com/wickidcow/ultimategenerators/RainbowFuelGenerator.java'
+      - 'src/main/java/com/wickidcow/ultimategenerators/RainbowStructure.java'
+      - 'src/test/java/com/wickidcow/ultimategenerators/FuelAdmissionTest.java'
+      - 'src/test/java/com/wickidcow/ultimategenerators/RainbowStructureTest.java'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sfug-paid-tick-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  focused:
+    if: github.repository == 'wickidcow/SF_UltimateGen' && github.ref == 'refs/heads/fix/ug-paid-tick-bonus-conservation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.2'
+      - name: Retrieve exact published baseline core, no candidate core mixing
+        run: |
+          set -euo pipefail
+          mkdir -p .deps
+          curl --fail --location --retry 3 --output .deps/Slimefun-Legacy.jar \
+            https://github.com/wickidcow/Slimefun-Legacy/releases/download/v4.1.83/Slimefun-Legacy4.1.83.jar
+          echo '1be90c31dd69f42c3508e81b5575d38c57cdc12a9aa03923cf4d6774d1dc5f73  .deps/Slimefun-Legacy.jar' | sha256sum -c -
+      - name: Compile full addon source, run every JUnit test, build internal proof JAR
+        run: |
+          set -euo pipefail
+          gradle test jar --no-daemon --no-configuration-cache --no-build-cache --rerun-tasks \
+            -PpaperApiVersion=1.21.11-R0.1-SNAPSHOT
+      - name: Require both changed test classes and exact 3.0.0 Java 21 JAR
+        run: |
+          set -euo pipefail
+          python3 - <<'PYTHON'
+          import json
+          import pathlib
+          import struct
+          import subprocess
+          import xml.etree.ElementTree as ET
+          import zipfile
+
+          reports = pathlib.Path('build/test-results/test')
+          expected = {
+              'FuelAdmissionTest': {
+                  'admitsExactlyOneTickButNotOneJouleLess',
+                  'rejectsInvalidChargeWithoutOverflow',
+                  'optionalBonusPreservesPaidNativeOutputOnMalformedChargeOrEntityFailures',
+                  'optionalBonusRequiresValidExactRoomAndNeverOverflows',
+                  'optionalBonusSkipsStorageAndCrystalQueriesWhenNoTickOrRoom',
+              },
+              'RainbowStructureTest': {
+                  'exactly122UniqueGlassCellsAndThreeExcludedCoreShaftCells',
+                  'failsFastAndNeverExceedsFixedBudget',
+                  'sameChunkBoundsWorkForNegativeCoordinates',
+                  'weatherLookupErrorsDisableOnlyTheOptionalBonus',
+                  'weatherBonusRequiresRealFuelOutputAndBufferRoom',
+              },
+          }
+          suites = {}
+          for name, required in expected.items():
+              matches = list(reports.glob('TEST-*.' + name + '.xml'))
+              assert len(matches) == 1, (name, matches)
+              root = ET.parse(matches[0]).getroot()
+              assert int(root.get('tests', '0')) >= len(required), root.attrib
+              assert all(int(root.get(key, '0')) == 0 for key in ('failures', 'errors', 'skipped')), root.attrib
+              found = {case.get('name', '').removesuffix('()') for case in root.findall('testcase')}
+              assert required <= found, (name, required - found)
+              suites[name] = {'tests': int(root.get('tests', '0')), 'asserted_methods': len(required)}
+          jars = list(pathlib.Path('build/libs').glob('*.jar'))
+          assert len(jars) == 1 and jars[0].name == 'SF_UltimateGenerator3.0.0.jar', jars
+          with zipfile.ZipFile(jars[0]) as jar:
+              assert jar.testzip() is None
+              names = jar.namelist()
+              assert len(names) == len(set(names))
+              assert "version: '3.0.0'" in jar.read('plugin.yml').decode('utf-8')
+              assert 'com/wickidcow/ultimategenerators/UltimateGenerators.class' in names
+              assert all(struct.unpack('>H', jar.read(n)[6:8])[0] == 65
+                         for n in names if n.endswith('.class'))
+          data = {
+              'source_sha': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
+              'baseline_core': 'v4.1.83',
+              'scope': 'Java compile/JUnit/bytecode only, not native runtime or restart',
+              'suites': suites,
+          }
+          pathlib.Path('paid-tick-focused-receipt.json').write_text(json.dumps(data, indent=2) + '\n')
+          print('FOCUSED_PAID_TICK_PASS', json.dumps(data, sort_keys=True))
+          PYTHON
+      - name: Retain disposable proof only; no release JAR
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: paid-tick-focused-reports
+          path: |
+            paid-tick-focused-receipt.json
+            build/test-results/test/TEST-*.xml
+          if-no-files-found: warn
+          retention-days: 14
