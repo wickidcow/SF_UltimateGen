@@ -15,6 +15,17 @@ class V84ResumeTest(unittest.TestCase):
         self.assertNotIn("paper-26.4", lock["lanes"])
         self.assertEqual("ALPHA", lock["experimental_paper"]["channel"])
 
+    def test_requires_new_exact_core_and_addon_source(self):
+        lock = load_lock()
+        self.assertEqual("3cb1302d8965ab8142cd633b852faf8c93bfdbee",
+                         lock["core"]["provenance"]["head_source"])
+        self.assertEqual("f4898309dc09da438c4d385c77259a923257399e",
+                         lock["core"]["source"])
+        self.assertEqual("7c06032b21a018cc60c1e48e90f109d7437e7cf6",
+                         lock["addon"]["source"])
+        self.assertEqual(49204935611, lock["addon"]["run_id"])
+        self.assertEqual(133, lock["lanes"]["paper-1.21.11"]["build"])
+
     def test_rejects_changed_experimental_launcher(self):
         pin = load_lock()["experimental_paper"]
         for key, value in (("build", 65), ("channel", "STABLE"),

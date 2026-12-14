@@ -16,7 +16,7 @@ def load_lock():
     validate_lock(lock)
     require(lock["core"]["descriptor_version"] == "4.1.84"
             and lock["core"]["provenance"]["pull_request"] == 747
-            and lock["core"]["provenance"]["head_source"] == "d292651344294a522132d04d666e18ca5acb7d5d",
+            and lock["core"]["provenance"]["head_source"] == "3cb1302d8965ab8142cd633b852faf8c93bfdbee",
             "Expected the reviewed integration candidate")
     paper_smoke.validate_reviewed_paper(lock["experimental_paper"])
     return lock
@@ -43,10 +43,10 @@ def run(lane_name, root, work):
                 "Experimental launcher provenance mismatch")
     result["scope"] = "diagnostic-only-v84-draft"
     result["limitations"] = (
-        "Unpublished exact v84 draft and previously qualified addon bytes; native probe only. "
+        "Unpublished exact v84 draft and newly qualified addon bytes; native probe only. "
         "No stable 26.4 claim, active fuel restore, historical migration, Folia admission or release approval.")
     (work / "candidate-verification.json").write_text(json.dumps(result, indent=2) + "\n")
-    print("DIAGNOSTIC_PASS: exact v84 draft and prior UltimateGenerators distribution")
+    print("DIAGNOSTIC_PASS: exact v84 draft and current qualified UltimateGenerators distribution")
 
 
 if __name__ == "__main__":

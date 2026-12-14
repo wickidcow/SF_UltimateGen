@@ -2,42 +2,42 @@
   "scope": "diagnostic-only-reviewed-core",
   "core": {
     "repository": "wickidcow/Slimefun-Legacy",
-    "source": "95b72bc4247556b34328c7a028a43a87dd27c03c",
-    "run_id": 49056501671,
-    "artifact_id": 16652205887,
+    "source": "f4898309dc09da438c4d385c77259a923257399e",
+    "run_id": 49184497179,
+    "artifact_id": 16705329253,
     "name": "Slimefun-Legacy4.1.84.jar",
-    "size": 9167425,
-    "sha256": "86a14975072622547d86d5f8052d83e1360e8d4e01557e8d9e21c48e46542e8d",
+    "size": 9210312,
+    "sha256": "abe1f478594a3d65d165fe87a77147a6116c07b0084b093f6c01129a9d1a6403",
     "descriptor_version": "4.1.84",
     "provenance": {
       "event": "pull_request",
       "branch": "integration/v84-doctor-verified-writes",
       "pull_request": 747,
-      "head_source": "d292651344294a522132d04d666e18ca5acb7d5d",
+      "head_source": "3cb1302d8965ab8142cd633b852faf8c93bfdbee",
       "base_source": "426d9a6bcd9f2085c0483ff8880ec8819e602b4a",
-      "tree": "ef57407de1862b50edfc17c6e2f40ef7edd2d449",
+      "tree": "32b9983a52a368b39d3d99dad5022376bef78d9c",
       "repository_id": 1309316921
     }
   },
   "addon": {
     "repository": "wickidcow/SF_UltimateGen",
-    "source": "19a9c362d07854d026c0f28c7895b5e3a5496976",
-    "run_id": 47955672925,
-    "artifact_id": 16121620680,
+    "source": "7c06032b21a018cc60c1e48e90f109d7437e7cf6",
+    "run_id": 49204935611,
+    "artifact_id": 16714421097,
     "name": "SF_UltimateGenerator3.0.0.jar",
-    "size": 87065,
-    "sha256": "aadc312cec50fc76294fa5af125c07755ffa6c49abb31d97a6cc336416272e42",
-    "probe_artifact_id": 16121014013,
+    "size": 88169,
+    "sha256": "7a427113a64a535306af911f884aab6013027bc69fd25fc14d357d234cf9b2f7",
+    "probe_artifact_id": 16714346944,
     "probe_sha256": "c47b34c13fe281cae7db852330cdc2a03d7ac35e33558764a9e9a6d5c07a96e3",
-    "verification_artifact_id": 16121262171,
-    "verification_sha256": "77cae60ca372bccd537c628f6b193df58b50c08aef1928c0cb5a7a00f6567dc6"
+    "verification_artifact_id": 16714760888,
+    "verification_sha256": "c3e6ff3dc5e6783cbe6081cae2d9e0bd0fd622f731d0dd3137dcc548cb024a88"
   },
   "lanes": {
     "paper-1.21.11": {
       "software": "paper",
       "minecraft": "1.21.11",
-      "build": 132,
-      "sha256": "5ffef465eeeb5f2a3c23a24419d97c51afd7dbb4923ff42df9a3f58bba1ccfba"
+      "build": 133,
+      "sha256": "2b1e11c038d4ea44d7932c3bbd00c41b120f7e5b7824dd008fdc4dd18e5e8db1"
     },
     "paper-26.3": {
       "software": "paper",
