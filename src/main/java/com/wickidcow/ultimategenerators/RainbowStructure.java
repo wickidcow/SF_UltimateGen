@@ -2,6 +2,7 @@ package com.wickidcow.ultimategenerators;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 /** Fixed five-by-five-by-five enclosure, with the core and two top shaft cells excluded. */
@@ -46,6 +47,15 @@ final class RainbowStructure {
             }
         }
         return true;
+    }
+
+    /** Read optional weather before starting the fuel tick. Failure only disables the bonus. */
+    static boolean optionalThunder(BooleanSupplier lookup) {
+        try {
+            return lookup.getAsBoolean();
+        } catch (RuntimeException | LinkageError invalidWeather) {
+            return false;
+        }
     }
 
     static int weatherOutput(int base, boolean thunder, long room) {

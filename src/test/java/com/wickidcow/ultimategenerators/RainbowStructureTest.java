@@ -51,6 +51,22 @@ class RainbowStructureTest {
     }
 
     @Test
+    void weatherLookupErrorsDisableOnlyTheOptionalBonus() {
+        assertTrue(RainbowStructure.optionalThunder(() -> true));
+        assertFalse(RainbowStructure.optionalThunder(() -> false));
+        assertFalse(RainbowStructure.optionalThunder(() -> {
+            throw new IllegalStateException("weather unavailable");
+        }));
+        assertFalse(RainbowStructure.optionalThunder(() -> {
+            throw new LinkageError("weather API unavailable");
+        }));
+        assertEquals(768, RainbowStructure.weatherOutput(
+                768, RainbowStructure.optionalThunder(() -> {
+                    throw new IllegalStateException("world unloaded");
+                }), 32768));
+    }
+
+    @Test
     void weatherBonusRequiresRealFuelOutputAndBufferRoom() {
         assertEquals(0, RainbowStructure.weatherOutput(0, true, 32768));
         assertEquals(768, RainbowStructure.weatherOutput(768, false, 32768));

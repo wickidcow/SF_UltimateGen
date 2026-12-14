@@ -77,7 +77,10 @@ final class RainbowFuelGenerator extends FuelGenerator {
         })) {
             return 0;
         }
+        // A weather-service exception must not erase energy after the native
+        // operation has already progressed. Resolve optional weather first.
+        boolean thunder = RainbowStructure.optionalThunder(world::isThundering);
         int base = super.generateFromLiveBlock(location, data);
-        return RainbowStructure.weatherOutput(base, base > 0 && world.isThundering(), room);
+        return RainbowStructure.weatherOutput(base, thunder, room);
     }
 }
