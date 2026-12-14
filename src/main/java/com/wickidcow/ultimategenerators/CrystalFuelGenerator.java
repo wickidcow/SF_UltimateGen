@@ -31,14 +31,12 @@ final class CrystalFuelGenerator extends ModularFuelGenerator {
 
     @Override
     protected int generateFromLiveBlock(Location location, ASlimefunDataContainer data) {
+        // Read the fixed capacity before advancing fuel. Native progression must
+        // never lose its already-paid base output to an optional crystal lookup
+        // or a malformed stored charge after that progression has happened.
+        long capacity = getCapacityLong();
         int base = super.generateFromLiveBlock(location, data);
-        if (base <= 0) {
-            return base;
-        }
-        // The core owns all fuel progression and final buffer accounting. No bonus
-        // is emitted without a progressing fuel tick or sufficient buffer room.
-        long room = getCapacityLong() - getChargeLong(location, data);
-        return room >= (long) base + CRYSTAL_BONUS && binding.isActive(location, data)
-                ? base + CRYSTAL_BONUS : base;
+        return FuelAdmission.withOptionalBonus(base, CRYSTAL_BONUS, capacity,
+                () -> getChargeLong(location, data), () -> binding.isActive(location, data));
     }
 }
