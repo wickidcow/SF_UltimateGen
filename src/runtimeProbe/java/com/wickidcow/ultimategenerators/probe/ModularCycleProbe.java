@@ -197,22 +197,44 @@ final class ModularCycleProbe {
     }
 
     private static void finish(Machine machine) {
-        for (int slot : OUTPUT) {
-            machine.menu().replaceExistingItem(slot, new ItemStack(Material.COBBLESTONE, 64));
-        }
-        for (int attempt = 0; attempt < 3; attempt++) {
+        check(machine.operation().isFinished(), "Cannot test pending output before fuel is fully paid");
+        boolean ender = RUNE.equals(machine.fuel());
+        check(ender || ALLOY.equals(machine.fuel()), "Unrecognized modular completion fixture");
+        // Remove only the physical material, not its persisted Slimefun data.
+        // This tests the genuinely completed native operation under the same
+        // owning region, without rewriting a player's or server's inventory.
+        Location module = machine.location().clone().add(ender ? 0 : -1, ender ? -1 : 0, 0);
+        Material original = module.getBlock().getType();
+        Material required = canonical(ender ? "SFUG_ENDER_CRYSTAL_GENERATOR_BASE" : GLASS).getType();
+        check(original == required, "Expected complete module before pending-result test");
+        module.getBlock().setType(Material.STONE, false);
+        try {
+            for (int slot : OUTPUT) {
+                machine.menu().replaceExistingItem(slot, new ItemStack(Material.COBBLESTONE, 64));
+            }
+            for (int attempt = 0; attempt < 3; attempt++) {
+                check(output(machine) == 0
+                        && machine.provider().getMachineProcessor().getOperation(machine.location()) == machine.operation()
+                        && amount(machine.menu(), 24) == 64 && amount(machine.menu(), 25) == 64
+                        && RuntimeProbe.countCanonical(machine.menu(), machine.fuel(), INPUT) == 1,
+                        "Blocked modular completion lost output or consumed spare fuel");
+            }
+            for (int slot : OUTPUT) machine.menu().replaceExistingItem(slot, null);
             check(output(machine) == 0
-                    && machine.provider().getMachineProcessor().getOperation(machine.location()) == machine.operation()
-                    && amount(machine.menu(), 24) == 64 && amount(machine.menu(), 25) == 64
-                    && RuntimeProbe.countCanonical(machine.menu(), machine.fuel(), INPUT) == 1,
-                    "Blocked modular completion lost output or consumed spare fuel");
+                    && machine.provider().getMachineProcessor().getOperation(machine.location()) == null,
+                    "Completed modular byproduct stranded by removed structure");
+            check(RuntimeProbe.countCanonical(machine.menu(), machine.product(), OUTPUT) == 1,
+                    "Modular byproduct quantity or identity mismatch");
+            // With the structure still broken, no replacement operation may
+            // consume the spare fuel or create another byproduct.
+            check(output(machine) == 0
+                    && machine.provider().getMachineProcessor().getOperation(machine.location()) == null
+                    && RuntimeProbe.countCanonical(machine.menu(), machine.fuel(), INPUT) == 1
+                    && RuntimeProbe.countCanonical(machine.menu(), machine.product(), OUTPUT) == 1,
+                    "Broken structure restarted fuel or duplicated the finished byproduct");
+        } finally {
+            module.getBlock().setType(original, false);
         }
-        for (int slot : OUTPUT) machine.menu().replaceExistingItem(slot, null);
-        check(output(machine) == 0
-                && machine.provider().getMachineProcessor().getOperation(machine.location()) == null,
-                "Modular completion failed");
-        check(RuntimeProbe.countCanonical(machine.menu(), machine.product(), OUTPUT) == 1,
-                "Modular byproduct quantity or identity mismatch");
     }
 
     static boolean ready(Location ender, Location rainbow) {
