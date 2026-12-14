@@ -30,6 +30,10 @@ final class ReplacementProbe {
     private static final String REFINERY = "SFUG_BIOMASS_EXTRACTOR";
     private static final String BIOMASS = "SFUG_BIOMASS_BRIQUETTE";
     private static final String LAVA = "SFUG_ENLARGED_LAVA_GENERATOR";
+    private static final String ENDER = "SFUG_ENDER_CRYSTAL_GENERATOR";
+    private static final String BASE = "SFUG_ENDER_CRYSTAL_GENERATOR_BASE";
+    private static final String STABILIZER = "SFUG_ENDER_CRYSTAL_GENERATOR_STABILIZER";
+    private static final String RUNE = "SFUG_RUNE_COMPLEX_ENDER";
     private static final String MARKER = "sfug-replacement-probe";
     private static final int[] REFINERY_INPUT = {19, 20};
     private static final int[] REFINERY_OUTPUT = {24, 25};
@@ -145,7 +149,59 @@ final class ReplacementProbe {
                 && amount(freshExpanded, 48) == 1,
                 "Replacement generator consumed fuel while full");
         newLava.setData(MARKER, "new-lava");
+        verifyModularReplacement(origin);
         verifyPersisted(origin);
+    }
+
+    /**
+     * Exercise the real native owner retirement/relocation boundary for a modular
+     * generator. This deliberately leaves the first fuel cycle unfinished;
+     * no fake energy payment or operation progress is introduced by the fixture.
+     */
+    private static void verifyModularReplacement(Location origin) {
+        Location ender = at(origin, 7);
+        place(ender.clone().add(0, -1, 0), BASE);
+        place(ender.clone().add(0, -2, 0), STABILIZER);
+        SlimefunBlockData obsolete = place(ender, ENDER);
+        AGenerator generator = (AGenerator) item(ENDER);
+        BlockMenu oldMenu = menu(obsolete);
+        oldMenu.replaceExistingItem(19, item(RUNE).getItem().clone());
+        check(generator.getGeneratedOutputLong(ender, (ASlimefunDataContainer) obsolete) == 0
+                        && amount(oldMenu, 19) == 0,
+                "Modular replacement fixture did not consume exactly one rune");
+        var first = generator.getMachineProcessor().getOperation(ender);
+        check(first != null && first.getProgress() == 0
+                        && generator.getGeneratedOutputLong(ender, (ASlimefunDataContainer) obsolete) == 256
+                        && first.getProgress() == 1,
+                "Modular replacement fixture did not progress exactly one tick");
+        destroy(ender, Map.of(ENDER, 1));
+        check(generator.getMachineProcessor().getOperation(ender) == null,
+                "Native modular removal retained its first operation");
+        SlimefunBlockData replacement = place(ender, ENDER);
+        check(replacement != obsolete, "Modular replacement reused the old owner");
+        BlockMenu menu = menu(replacement);
+        check(emptySlots(menu, new int[] {19, 20, 24, 25})
+                        && generator.getChargeLong(ender, (ASlimefunDataContainer) replacement) == 0,
+                "Modular replacement inherited fuel, charge or output");
+        menu.replaceExistingItem(19, item(RUNE).getItem().clone());
+        check(generator.getGeneratedOutputLong(ender, (ASlimefunDataContainer) obsolete) == 0
+                        && amount(menu, 19) == 1
+                        && generator.getMachineProcessor().getOperation(ender) == null,
+                "Retired modular owner consumed the replacement's fuel");
+        check(generator.getGeneratedOutputLong(ender, (ASlimefunDataContainer) replacement) == 0
+                        && amount(menu, 19) == 0,
+                "Modular replacement failed its independent fuel admission");
+        var current = generator.getMachineProcessor().getOperation(ender);
+        check(current != null && current.getProgress() == 0,
+                "Modular replacement did not start its own operation");
+        check(generator.getGeneratedOutputLong(ender, (ASlimefunDataContainer) obsolete) == 0
+                        && generator.getMachineProcessor().getOperation(ender) == current
+                        && current.getProgress() == 0
+                        && emptySlots(menu, new int[] {24, 25}),
+                "Retired modular owner changed the active replacement");
+        check(generator.getMachineProcessor().endOperation(ender),
+                "Could not retire the replacement operation during fixture cleanup");
+        replacement.setData(MARKER, "new-ender");
     }
 
     private static void destroy(Location location, Map<String, Integer> expected) {
@@ -184,7 +240,7 @@ final class ReplacementProbe {
     }
 
     static boolean ready(Location origin) {
-        for (int x : new int[] {4, 11}) {
+        for (int x : new int[] {4, 7, 11}) {
             var data = StorageCacheUtils.getBlock(at(origin, x));
             if (data == null || data.isPendingRemove()) return false;
             if (!data.isDataLoaded()) {
@@ -197,7 +253,7 @@ final class ReplacementProbe {
 
     static String describeReadiness(Location origin) {
         List<String> states = new ArrayList<>();
-        for (int x : new int[] {4, 11}) {
+        for (int x : new int[] {4, 7, 11}) {
             Location location = at(origin, x);
             var data = StorageCacheUtils.getBlock(location);
             states.add(location.getBlockX() + ":" + location.getBlockY() + ":" + location.getBlockZ()
@@ -229,6 +285,21 @@ final class ReplacementProbe {
                 && amount(lavaMenu, 48) == 1
                 && countVanilla(lavaMenu, EXPANDED_INPUT, Material.LAVA_BUCKET) == 1
                 && emptySlots(lavaMenu, EXPANDED_OUTPUT), "Replacement expanded state changed");
+
+        Location ender = at(origin, 7);
+        SlimefunBlockData modularOwner = StorageCacheUtils.getBlock(ender);
+        check(modularOwner != null && ENDER.equals(modularOwner.getSfId())
+                        && "new-ender".equals(modularOwner.getData(MARKER)),
+                "Modular replacement generation did not persist");
+        AGenerator modular = (AGenerator) item(ENDER);
+        check(modular.getMachineProcessor().getOperation(ender) == null
+                        && modular.getChargeLong(ender, (ASlimefunDataContainer) modularOwner) == 0
+                        && emptySlots(menu(modularOwner), new int[] {19, 20, 24, 25}),
+                "Modular replacement inherited obsolete fuel, charge or byproduct");
+        Location base = ender.clone().add(0, -1, 0), stabilizer = ender.clone().add(0, -2, 0);
+        check(base.getBlock().getType() == item(BASE).getItem().getType()
+                        && stabilizer.getBlock().getType() == item(STABILIZER).getItem().getType(),
+                "Modular replacement lost its physical structure");
     }
 
     private static Location at(Location origin, int x) {

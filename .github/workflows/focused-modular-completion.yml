@@ -8,6 +8,7 @@ on:
       - 'src/main/java/com/wickidcow/ultimategenerators/ModularFuelGenerator.java'
       - 'src/main/java/com/wickidcow/ultimategenerators/RainbowFuelGenerator.java'
       - 'src/runtimeProbe/java/com/wickidcow/ultimategenerators/probe/ModularCycleProbe.java'
+      - 'src/runtimeProbe/java/com/wickidcow/ultimategenerators/probe/ReplacementProbe.java'
   workflow_dispatch:
 
 permissions:
@@ -129,6 +130,35 @@ jobs:
           assert (root / 'smoke-result.txt').read_text().startswith('PASS: four paper boots,'), receipt
           print('MODULAR_FINISHED_RESULT_NATIVE_PAPER_26_3_PASS', source)
           PYTHON
+      - name: Check same-source Folia 26.3 owned-region gameplay and restart
+        run: |
+          set -euo pipefail
+          python3 scripts/paper_smoke.py \
+            --software folia --minecraft 26.3 --server-build 3 \
+            --source "$(git rev-parse HEAD)" \
+            --core .deps/Slimefun-Legacy.jar \
+            --addon build/libs/SF_UltimateGenerator3.0.0.jar \
+            --probe build/runtime-probe/UltimateGeneratorsRuntimeProbe.jar \
+            --work build/native-modular-folia
+          python3 - <<'PYTHON'
+          import hashlib
+          import json
+          import pathlib
+          import subprocess
+          root = pathlib.Path('build/native-modular-folia')
+          receipt = json.loads((root / 'runtime-receipt.json').read_text())
+          source = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+          assert receipt.get('source_commit') == source, receipt
+          assert receipt.get('completed') is True, receipt
+          assert receipt.get('core_scope') == 'published-v4.1.83', receipt
+          assert receipt.get('software') == 'folia' and receipt.get('server_build') == 3, receipt
+          assert receipt.get('test_only_folia_descriptor') is True, receipt
+          assert receipt.get('installed_addon_sha256') != receipt.get('addon_sha256'), receipt
+          assert receipt.get('addon_sha256') == hashlib.sha256(
+              pathlib.Path('build/libs/SF_UltimateGenerator3.0.0.jar').read_bytes()).hexdigest()
+          assert (root / 'smoke-result.txt').read_text().startswith('PASS: four folia boots,'), receipt
+          print('MODULAR_FINISHED_RESULT_FOLIA_26_3_DIAGNOSTIC_PASS', source)
+          PYTHON
       - name: Retain disposable proof only; no release JAR
         if: always()
         uses: actions/upload-artifact@v7
@@ -141,5 +171,9 @@ jobs:
             build/native-modular-completion/storage-*.json
             build/native-modular-completion/runtime-receipt.json
             build/native-modular-completion/smoke-result.txt
+            build/native-modular-folia/*.console.log
+            build/native-modular-folia/storage-*.json
+            build/native-modular-folia/runtime-receipt.json
+            build/native-modular-folia/smoke-result.txt
           if-no-files-found: warn
           retention-days: 14
