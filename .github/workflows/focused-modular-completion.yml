@@ -1,0 +1,145 @@
+name: UltimateGenerators focused completed-fuel byproduct qualification
+
+on:
+  push:
+    branches: ['fix/ug-completed-module-byproducts']
+    paths:
+      - '.github/workflows/focused-modular-completion.yml'
+      - 'src/main/java/com/wickidcow/ultimategenerators/ModularFuelGenerator.java'
+      - 'src/main/java/com/wickidcow/ultimategenerators/RainbowFuelGenerator.java'
+      - 'src/runtimeProbe/java/com/wickidcow/ultimategenerators/probe/ModularCycleProbe.java'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sfug-finished-byproduct-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  focused:
+    if: github.repository == 'wickidcow/SF_UltimateGen' && github.ref == 'refs/heads/fix/ug-completed-module-byproducts'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.2'
+      - name: Retrieve exact published baseline core, no candidate core mixing
+        run: |
+          set -euo pipefail
+          mkdir -p .deps
+          curl --fail --location --retry 3 --output .deps/Slimefun-Legacy.jar \
+            https://github.com/wickidcow/Slimefun-Legacy/releases/download/v4.1.83/Slimefun-Legacy4.1.83.jar
+          echo '1be90c31dd69f42c3508e81b5575d38c57cdc12a9aa03923cf4d6774d1dc5f73  .deps/Slimefun-Legacy.jar' | sha256sum -c -
+      - name: Compile full addon source, run every JUnit test, build internal proof JAR
+        run: |
+          set -euo pipefail
+          gradle test jar runtimeProbeJar --no-daemon --no-configuration-cache --no-build-cache --rerun-tasks \
+            -PpaperApiVersion=1.21.11-R0.1-SNAPSHOT
+      - name: Verify exact 3.0.0 Java 21 JAR and existing regression suites
+        run: |
+          set -euo pipefail
+          python3 - <<'PYTHON'
+          import json
+          import pathlib
+          import struct
+          import subprocess
+          import xml.etree.ElementTree as ET
+          import zipfile
+
+          reports = pathlib.Path('build/test-results/test')
+          expected = {
+              'FuelAdmissionTest': {
+                  'admitsExactlyOneTickButNotOneJouleLess',
+                  'rejectsInvalidChargeWithoutOverflow',
+                  'optionalBonusPreservesPaidNativeOutputOnMalformedChargeOrEntityFailures',
+                  'optionalBonusRequiresValidExactRoomAndNeverOverflows',
+                  'optionalBonusSkipsStorageAndCrystalQueriesWhenNoTickOrRoom',
+              },
+              'RainbowStructureTest': {
+                  'exactly122UniqueGlassCellsAndThreeExcludedCoreShaftCells',
+                  'failsFastAndNeverExceedsFixedBudget',
+                  'sameChunkBoundsWorkForNegativeCoordinates',
+                  'weatherLookupErrorsDisableOnlyTheOptionalBonus',
+                  'weatherBonusRequiresRealFuelOutputAndBufferRoom',
+              },
+          }
+          suites = {}
+          for name, required in expected.items():
+              matches = list(reports.glob('TEST-*.' + name + '.xml'))
+              assert len(matches) == 1, (name, matches)
+              root = ET.parse(matches[0]).getroot()
+              assert int(root.get('tests', '0')) >= len(required), root.attrib
+              assert all(int(root.get(key, '0')) == 0 for key in ('failures', 'errors', 'skipped')), root.attrib
+              found = {case.get('name', '').removesuffix('()') for case in root.findall('testcase')}
+              assert required <= found, (name, required - found)
+              suites[name] = {'tests': int(root.get('tests', '0')), 'asserted_methods': len(required)}
+          jars = list(pathlib.Path('build/libs').glob('*.jar'))
+          assert len(jars) == 1 and jars[0].name == 'SF_UltimateGenerator3.0.0.jar', jars
+          with zipfile.ZipFile(jars[0]) as jar:
+              assert jar.testzip() is None
+              names = jar.namelist()
+              assert len(names) == len(set(names))
+              assert "version: '3.0.0'" in jar.read('plugin.yml').decode('utf-8')
+              assert 'com/wickidcow/ultimategenerators/UltimateGenerators.class' in names
+              assert all(struct.unpack('>H', jar.read(n)[6:8])[0] == 65
+                         for n in names if n.endswith('.class'))
+          data = {
+              'source_sha': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
+              'baseline_core': 'v4.1.83',
+              'scope': 'Java compile/JUnit/bytecode only, not native runtime or restart',
+              'suites': suites,
+          }
+          pathlib.Path('modular-completion-focused-receipt.json').write_text(json.dumps(data, indent=2) + '\n')
+          print('FOCUSED_MODULAR_RESULT_PASS', json.dumps(data, sort_keys=True))
+          PYTHON
+      - name: Run one exact-head disposable Paper 26.3 native gameplay lane
+        run: |
+          set -euo pipefail
+          python3 scripts/paper_smoke.py \
+            --software paper --minecraft 26.3 --server-build 273 \
+            --source "$(git rev-parse HEAD)" \
+            --core .deps/Slimefun-Legacy.jar \
+            --addon build/libs/SF_UltimateGenerator3.0.0.jar \
+            --probe build/runtime-probe/UltimateGeneratorsRuntimeProbe.jar \
+            --work build/native-modular-completion
+          python3 - <<'PYTHON'
+          import hashlib
+          import json
+          import pathlib
+          import subprocess
+          root = pathlib.Path('build/native-modular-completion')
+          receipt = json.loads((root / 'runtime-receipt.json').read_text())
+          source = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+          assert receipt.get('source_commit') == source, (receipt.get('source_commit'), source)
+          assert receipt.get('completed') is True, receipt
+          assert receipt.get('core_scope') == 'published-v4.1.83', receipt
+          assert receipt.get('software') == 'paper' or receipt.get('server_software') == 'paper', receipt
+          assert receipt.get('addon_sha256') == hashlib.sha256(
+              pathlib.Path('build/libs/SF_UltimateGenerator3.0.0.jar').read_bytes()).hexdigest()
+          assert (root / 'smoke-result.txt').read_text().startswith('PASS: four paper boots,'), receipt
+          print('MODULAR_FINISHED_RESULT_NATIVE_PAPER_26_3_PASS', source)
+          PYTHON
+      - name: Retain disposable proof only; no release JAR
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: modular-completion-focused-reports
+          path: |
+            modular-completion-focused-receipt.json
+            build/test-results/test/TEST-*.xml
+            build/native-modular-completion/*.console.log
+            build/native-modular-completion/storage-*.json
+            build/native-modular-completion/runtime-receipt.json
+            build/native-modular-completion/smoke-result.txt
+          if-no-files-found: warn
+          retention-days: 14

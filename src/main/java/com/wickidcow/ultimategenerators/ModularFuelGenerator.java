@@ -21,6 +21,14 @@ class ModularFuelGenerator extends FuelGenerator {
 
     @Override
     protected int generateFromLiveBlock(Location location, ASlimefunDataContainer data) {
+        // Once a paid fuel operation has finished, structural damage must not
+        // strand its pending byproduct. Native completion yields no more energy
+        // and the outer GeneratorGuard has already verified the live block.
+        var operation = getMachineProcessor().getOperation(location);
+        if (operation != null && operation.isFinished()) {
+            return super.generateFromLiveBlock(location, data);
+        }
+        // An unfinished or idle generator must still have its full structure.
         return hasStructure(location) ? super.generateFromLiveBlock(location, data) : 0;
     }
 

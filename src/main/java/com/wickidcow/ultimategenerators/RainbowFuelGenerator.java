@@ -22,6 +22,14 @@ final class RainbowFuelGenerator extends FuelGenerator {
 
     @Override
     protected int generateFromLiveBlock(Location location, ASlimefunDataContainer data) {
+        // A completed operation has already paid for its byproduct. Allow the
+        // native processor to deliver it once even when glass was removed,
+        // redstone is powered, or the stored charge needs recovery.
+        // GeneratorGuard already validated the exact current machine owner.
+        var operation = getMachineProcessor().getOperation(location);
+        if (operation != null && operation.isFinished()) {
+            return super.generateFromLiveBlock(location, data);
+        }
         var world = location.getWorld();
         int x = location.getBlockX(), y = location.getBlockY(), z = location.getBlockZ();
         if (!RainbowStructure.fitsSingleChunk(x, z)
@@ -31,7 +39,6 @@ final class RainbowFuelGenerator extends FuelGenerator {
                 || location.getBlock().isBlockIndirectlyPowered()) {
             return 0;
         }
-        var operation = getMachineProcessor().getOperation(location);
         // A corrupt negative/over-capacity charge is not free buffer. Never
         // grant a weather bonus based on unchecked subtraction.
         long room = FuelAdmission.availableRoom(getCapacityLong(), getChargeLong(location, data));
