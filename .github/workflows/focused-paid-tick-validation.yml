@@ -24,7 +24,7 @@ jobs:
   focused:
     if: github.repository == 'wickidcow/SF_UltimateGen' && github.ref == 'refs/heads/fix/ug-paid-tick-bonus-conservation'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
         with:
@@ -46,7 +46,7 @@ jobs:
       - name: Compile full addon source, run every JUnit test, build internal proof JAR
         run: |
           set -euo pipefail
-          gradle test jar --no-daemon --no-configuration-cache --no-build-cache --rerun-tasks \
+          gradle test jar runtimeProbeJar --no-daemon --no-configuration-cache --no-build-cache --rerun-tasks \
             -PpaperApiVersion=1.21.11-R0.1-SNAPSHOT
       - name: Require both changed test classes and exact 3.0.0 Java 21 JAR
         run: |
@@ -105,6 +105,33 @@ jobs:
           pathlib.Path('paid-tick-focused-receipt.json').write_text(json.dumps(data, indent=2) + '\n')
           print('FOCUSED_PAID_TICK_PASS', json.dumps(data, sort_keys=True))
           PYTHON
+      - name: Run one exact-head disposable Paper 26.3 native gameplay lane
+        run: |
+          set -euo pipefail
+          python3 scripts/paper_smoke.py \
+            --software paper --minecraft 26.3 --server-build 273 \
+            --source "$(git rev-parse HEAD)" \
+            --core .deps/Slimefun-Legacy.jar \
+            --addon build/libs/SF_UltimateGenerator3.0.0.jar \
+            --probe build/runtime-probe/UltimateGeneratorsRuntimeProbe.jar \
+            --work build/native-paid-tick
+          python3 - <<'PYTHON'
+          import hashlib
+          import json
+          import pathlib
+          import subprocess
+          root = pathlib.Path('build/native-paid-tick')
+          receipt = json.loads((root / 'runtime-receipt.json').read_text())
+          source = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+          assert receipt.get('source_commit') == source, (receipt.get('source_commit'), source)
+          assert receipt.get('completed') is True, receipt
+          assert receipt.get('core_scope') == 'published-v4.1.83', receipt
+          assert receipt.get('software') == 'paper' or receipt.get('server_software') == 'paper', receipt
+          assert receipt.get('addon_sha256') == hashlib.sha256(
+              pathlib.Path('build/libs/SF_UltimateGenerator3.0.0.jar').read_bytes()).hexdigest()
+          assert (root / 'smoke-result.txt').read_text().startswith('PASS: four paper boots,'), receipt
+          print('PAID_TICK_NATIVE_PAPER_26_3_PASS', source)
+          PYTHON
       - name: Retain disposable proof only; no release JAR
         if: always()
         uses: actions/upload-artifact@v7
@@ -113,5 +140,9 @@ jobs:
           path: |
             paid-tick-focused-receipt.json
             build/test-results/test/TEST-*.xml
+            build/native-paid-tick/*.console.log
+            build/native-paid-tick/storage-*.json
+            build/native-paid-tick/runtime-receipt.json
+            build/native-paid-tick/smoke-result.txt
           if-no-files-found: warn
           retention-days: 14
