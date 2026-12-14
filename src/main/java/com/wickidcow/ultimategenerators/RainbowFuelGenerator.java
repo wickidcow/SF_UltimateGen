@@ -32,7 +32,9 @@ final class RainbowFuelGenerator extends FuelGenerator {
             return 0;
         }
         var operation = getMachineProcessor().getOperation(location);
-        long room = getCapacityLong() - getChargeLong(location, data);
+        // A corrupt negative/over-capacity charge is not free buffer. Never
+        // grant a weather bonus based on unchecked subtraction.
+        long room = FuelAdmission.availableRoom(getCapacityLong(), getChargeLong(location, data));
         if (operation == null) {
             // Do not inspect a full enclosure for an idle machine.
             var menu = StorageCacheUtils.getMenu(location);

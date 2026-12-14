@@ -72,6 +72,10 @@ class RainbowStructureTest {
         assertEquals(768, RainbowStructure.weatherOutput(768, false, 32768));
         assertEquals(1152, RainbowStructure.weatherOutput(768, true, 1152));
         assertEquals(768, RainbowStructure.weatherOutput(768, true, 1151));
+        assertEquals(768, RainbowStructure.weatherOutput(768, true,
+                FuelAdmission.availableRoom(32768L, -1L)));
+        assertEquals(768, RainbowStructure.weatherOutput(768, true,
+                FuelAdmission.availableRoom(32768L, 32769L)));
         // A defensive high-output bound cannot erase an already-paid fuel tick.
         assertEquals(Integer.MAX_VALUE, RainbowStructure.weatherOutput(Integer.MAX_VALUE, true, Long.MAX_VALUE));
         assertEquals(Integer.MAX_VALUE, RainbowStructure.weatherOutput(Integer.MAX_VALUE, false, Long.MAX_VALUE));
