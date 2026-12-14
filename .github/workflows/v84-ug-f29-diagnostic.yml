@@ -1,0 +1,127 @@
+name: Exact current UG f29 vs v84 (diagnostic only)
+
+on:
+  push:
+    branches: ['diag/v84-ug-f29-alpha']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  diagnose:
+    if: github.repository == 'wickidcow/SF_UltimateGen' && github.ref == 'refs/heads/diag/v84-ug-f29-alpha'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lane: paper-26.3
+          - lane: paper-26.4
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Verify unchanged fail-closed diagnostic contracts
+        run: PYTHONPATH=scripts python3 -m unittest scripts.test_v84_ug_f29 -v
+      - name: Verify both upstream run cohorts and exact assets before downloading
+        env:
+          GH_TOKEN: ${{ secrets.LEGACY_ACTIONS_READ_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/wickidcow/Slimefun-Legacy/actions/runs/49184497179 > core-run.json
+          gh api repos/wickidcow/Slimefun-Legacy/git/commits/f4898309dc09da438c4d385c77259a923257399e > core-checkout.json
+          gh api repos/wickidcow/Slimefun-Legacy/actions/runs/49184497179/artifacts > core-artifacts.json
+          gh api repos/wickidcow/SF_UltimateGen/actions/runs/49208746259 > addon-run.json
+          gh api 'repos/wickidcow/SF_UltimateGen/actions/runs/49208746259/jobs?per_page=100' > addon-jobs.json
+          gh api repos/wickidcow/SF_UltimateGen/actions/runs/49208746259/artifacts > addon-artifacts.json
+          PYTHONPATH=scripts python3 - <<'PY'
+          import json
+          from candidate_core import verify_core_provenance
+          from v84_ug_f29 import load_lock, verify_failed_cohort
+          lock = load_lock()
+          verify_core_provenance(lock, json.load(open("core-run.json")), json.load(open("core-checkout.json")))
+          verify_failed_cohort(lock, json.load(open("addon-run.json")), json.load(open("addon-jobs.json")))
+          for name, path, expected in (
+              ("Core", "core-artifacts.json", [("Slimefun-Legacy4.1.84.jar", 16705329253)]),
+              ("Addon", "addon-artifacts.json", [
+                  ("SF_UltimateGenerator3.0.0.jar", 16716360062),
+                  ("ci-only-runtime-inputs", 16715971570),
+                  ("current-candidate-matrix.json", 16714929512)])):
+              actual = json.load(open(path))["artifacts"]
+              for title, identifier in expected:
+                  matches = [entry for entry in actual if entry["id"] == identifier
+                             and entry["name"] == title and not entry["expired"]]
+                  assert len(matches) == 1, (name, title, identifier)
+          print("PINNED_CURRENT_ADDON_FAILED_OLD_CORE_AND_CORRECTED_CORE_COHORT_CONFIRMED")
+          PY
+      - name: Download exact reviewed unpublished v84 core
+        uses: actions/download-artifact@v8
+        with:
+          repository: wickidcow/Slimefun-Legacy
+          run-id: 49184497179
+          name: Slimefun-Legacy4.1.84.jar
+          github-token: ${{ secrets.LEGACY_ACTIONS_READ_TOKEN || github.token }}
+          path: inputs/core/
+      - name: Download exact addon development JAR
+        uses: actions/download-artifact@v8
+        with:
+          run-id: 49208746259
+          name: SF_UltimateGenerator3.0.0.jar
+          path: inputs/addon/
+      - name: Download exact source-matched native probe
+        uses: actions/download-artifact@v8
+        with:
+          run-id: 49208746259
+          name: ci-only-runtime-inputs
+          path: inputs/probe/
+      - name: Download successful corrected-core matrix evidence
+        uses: actions/download-artifact@v8
+        with:
+          run-id: 49208746259
+          name: current-candidate-matrix.json
+          path: inputs/verification/
+      - name: Run one exact-core/native lane without rebuilding or publishing
+        env:
+          LANE: ${{ matrix.lane }}
+        run: |
+          set -euo pipefail
+          python3 scripts/v84_ug_f29.py --lane "$LANE" --inputs inputs --work build/f29-v84-diagnostic
+      - name: Retain exact diagnostic receipts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: v84-f29-only-${{ matrix.lane }}
+          path: |
+            compatibility/v84-ug-f29-lock.json
+            core-run.json
+            core-checkout.json
+            core-artifacts.json
+            addon-run.json
+            addon-jobs.json
+            addon-artifacts.json
+            build/f29-v84-diagnostic/*.console.log
+            build/f29-v84-diagnostic/storage-*.json
+            build/f29-v84-diagnostic/runtime-receipt.json
+            build/f29-v84-diagnostic/candidate-verification.json
+            build/f29-v84-diagnostic/smoke-result.txt
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Retain failure-state database separately
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: v84-f29-failed-${{ matrix.lane }}
+          path: |
+            build/f29-v84-diagnostic/data-storage/Slimefun/**
+            build/f29-v84-diagnostic/smoke-world/**
+            build/f29-v84-diagnostic/storage-*.json
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14
