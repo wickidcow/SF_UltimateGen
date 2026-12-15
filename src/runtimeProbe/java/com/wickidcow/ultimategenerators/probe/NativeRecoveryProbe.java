@@ -29,6 +29,10 @@ final class NativeRecoveryProbe {
     private static final long PHI_CAPACITY = 4_294_967_296L;
     private static final long WITHDRAWAL = 2_048L;
     private static final List<Case> CASES = List.of(
+            new Case(120, "ENLARGED_LAVA_GENERATOR", 80, 72, 10, Material.BUCKET),
+            new Case(145, "DRAGON_BREATH_GENERATOR", 40, 40, 18, Material.GLASS_BOTTLE),
+            new Case(170, "DRAGON_BREATH_GENERATOR", 40, 9, 18, Material.GLASS_BOTTLE),
+            new Case(195, "DRAGON_BREATH_GENERATOR", 40, 7, 18, Material.GLASS_BOTTLE),
             new Case(190, "DRAGON_BREATH_GENERATOR", 40, 13, 18, Material.GLASS_BOTTLE),
             new Case(210, "ENLARGED_LAVA_GENERATOR", 80, 26, 10, Material.BUCKET),
             new Case(230, "DRAGON_BREATH_GENERATOR", 40, 40, 18, Material.GLASS_BOTTLE),
@@ -51,8 +55,8 @@ final class NativeRecoveryProbe {
 
         ItemStack fuel() {
             return switch (y) {
-                case 190, 230, 300 -> new ItemStack(Material.DRAGON_BREATH);
-                case 210, 250 -> new ItemStack(Material.LAVA_BUCKET);
+                case 145, 170, 195, 190, 230, 300 -> new ItemStack(Material.DRAGON_BREATH);
+                case 120, 210, 250 -> new ItemStack(Material.LAVA_BUCKET);
                 case 180 -> Objects.requireNonNull(SlimefunItem.getById("SFUG_BIOFUEL_PELLET")).getItem().clone();
                 case 200 -> Objects.requireNonNull(SlimefunItem.getById("SFUG_DIESEL_FUEL_CELL")).getItem().clone();
                 case 220 -> new ItemStack(Material.NETHER_STAR);
@@ -64,7 +68,11 @@ final class NativeRecoveryProbe {
             };
         }
 
-        Location at(World world, int offset) { return new Location(world, 4104 + offset, y, 4108); }
+        boolean lifecycle() { return y == 120 || y == 145 || y == 170 || y == 195; }
+        Location at(World world, int offset) {
+            return lifecycle() ? new Location(world, 12296 + offset, y, 12296)
+                    : new Location(world, 4104 + offset, y, 4108);
+        }
     }
 
     private static void require(boolean ok, String message) {
@@ -100,9 +108,9 @@ final class NativeRecoveryProbe {
         final Location regulator;
         final AGenerator generator;
         final EnergyNetComponent phi;
-        final SlimefunBlockData owner;
+        SlimefunBlockData owner;
         final SlimefunBlockData storage;
-        final BlockMenu menu;
+        BlockMenu menu;
         final int[] outputs;
         final boolean restarting;
         int last;
@@ -111,6 +119,8 @@ final class NativeRecoveryProbe {
         boolean replaced;
         long withdrawn;
         boolean done;
+        int retiredTicks;
+        boolean reloaded;
 
         Observation(World world, Case test, boolean restarting) {
             this.restarting = restarting;
@@ -128,6 +138,7 @@ final class NativeRecoveryProbe {
             require(generator.getMachineProcessor().getOperation(source) == null, "Unexpected initial operation");
             if (restarting) {
                 last = test.paid();
+                if (test.y == 170) retiredTicks = 5;
                 require(owner.getData("live-fuel-checkpoint") != null, "Missing automatic checkpoint");
                 replaced = test.replaced();
                 checkInput();
@@ -150,8 +161,39 @@ final class NativeRecoveryProbe {
             long dest = phi.getChargeLong(receiver, (ASlimefunDataContainer) storage);
             long buffer = generator.getChargeLong(source, (ASlimefunDataContainer) owner);
             long initial = spec.pressure() ? PHI_CAPACITY + 476L : START;
-            require(dest > Integer.MAX_VALUE && dest + buffer + withdrawn == initial + (long) last * spec.rate(),
+            require(dest > Integer.MAX_VALUE
+                    && dest + buffer + withdrawn == initial + (long) (last + retiredTicks) * spec.rate(),
                     "Energy mismatch at " + source + " progress=" + last + " phi=" + dest + " generator=" + buffer);
+        }
+
+        private void replaceBurn(boolean listener) {
+            var stale = owner;
+            var old = generator.getMachineProcessor().getOperation(source);
+            require(old != null && !old.isFinished(), "Expected active tracked burn before replacement");
+            checkBalance();
+            if (listener) {
+                ReplacementProbe.destroy(source, java.util.Map.of(spec.id(), 1, "minecraft:amethyst_shard", 3));
+            } else {
+                // Exercise a plugin removing a loaded machine without dispatching a break handler.
+                require(stale.getData("live-fuel-checkpoint") != null, "Expected hydrated old checkpoint");
+                Slimefun.getDatabaseManager().getBlockDataController().removeBlock(source);
+                source.getBlock().setType(Material.AIR, false);
+            }
+            require(generator.getMachineProcessor().getOperation(source) == null, "Retained retired burn");
+            owner = place(source, spec.id());
+            menu = Objects.requireNonNull(owner.getBlockMenu());
+            require(stale != owner && menu != stale.getBlockMenu() && owner.getDataKeys().stream()
+                    .noneMatch(k -> k.startsWith("live-fuel-")) && menu.getItemInSlot(20) == null
+                    && menu.getItemInSlot(spec.input()) == null
+                    && generator.getChargeLong(source, (ASlimefunDataContainer) owner) == 0, "Inherited state");
+            for (int slot : outputs) require(menu.getItemInSlot(slot) == null, "Inherited container");
+            retiredTicks = last;
+            last = 0;
+            menu.replaceExistingItem(20, new ItemStack(Material.AMETHYST_SHARD, 3));
+            menu.replaceExistingItem(spec.input(), spec.fuel());
+            Slimefun.getNetworkManager().updateAllNetworks(source);
+            Bukkit.getLogger().info("SFUG_TRACKED_REPLACE " + (listener ? "listener" : "controller")
+                    + " retired=" + retiredTicks);
         }
 
         void sample() {
@@ -177,11 +219,17 @@ final class NativeRecoveryProbe {
                 require(op.getTotalTicks() == spec.total() && op.getProgress() >= last && op.getProgress() <= last + 1,
                         "Lost or replayed progress at " + source + " old=" + last + " current=" + op.getProgress());
                 last = op.getProgress();
+                if (retiredTicks == 0 && ((!restarting && spec.y == 170 && last == 5)
+                        || (restarting && spec.y == 195 && last == 8))) {
+                    replaceBurn(!restarting);
+                    return;
+                }
                 if (!restarting && spec.blocked() && !freed) {
                     for (int slot : outputs) menu.replaceExistingItem(slot, new ItemStack(Material.STONE, 64));
                     freed = true;
                 }
-                if (!restarting && !done && last == spec.paid() && (!(spec.blocked() || spec.pressure()) || ++wait >= 40)) {
+                if (!restarting && !done && last == spec.paid() && (spec.y != 145 || reloaded)
+                        && (!(spec.blocked() || spec.pressure()) || ++wait >= 40)) {
                     require(Slimefun.getTickerTask().pauseMachineTicker(regulator), "Could not pause regulator");
                     done = true;
                 }
@@ -205,6 +253,7 @@ final class NativeRecoveryProbe {
                 }
                 require(returns == (expected == null ? 0 : 1), "Missing or duplicate byproduct");
                 require(withdrawn == (spec.pressure() ? WITHDRAWAL : 0L), "Unexpected consumer demand");
+                if (spec.y == 195) require(retiredTicks == 8, "Skipped controller retirement");
                 if (++wait >= 40) done = true;
             } else if (!restarting && last != 0) {
                 throw new IllegalStateException("Operation vanished before pause at " + source);
@@ -213,11 +262,91 @@ final class NativeRecoveryProbe {
         }
     }
 
+    /** Observe a genuine unload without querying a block, inventory or network in the absent chunk. */
+    private static final class ChunkCycle implements org.bukkit.event.Listener {
+        private final RuntimeProbe plugin;
+        private final World world;
+        private final Observation active;
+        private final Observation blocked;
+        private boolean requested;
+        private boolean sawUnload;
+        private boolean sawLoad;
+        private boolean done;
+        private int absent;
+        private int before;
+        private io.github.thebusybiscuit.slimefun4.implementation.operations.FuelOperation activeOp;
+        private io.github.thebusybiscuit.slimefun4.implementation.operations.FuelOperation blockedOp;
+
+        ChunkCycle(RuntimeProbe plugin, World world, List<Observation> tests) {
+            this.plugin = plugin;
+            this.world = world;
+            active = tests.stream().filter(t -> t.spec.y == 120).findFirst().orElseThrow();
+            blocked = tests.stream().filter(t -> t.spec.y == 145).findFirst().orElseThrow();
+            Bukkit.getPluginManager().registerEvents(this, plugin);
+        }
+
+        private boolean matches(org.bukkit.Chunk chunk) {
+            return requested && chunk.getX() == 768 && chunk.getZ() == 768 && chunk.getWorld() == world;
+        }
+
+        @org.bukkit.event.EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
+        public void unloaded(org.bukkit.event.world.ChunkUnloadEvent event) {
+            if (matches(event.getChunk())) sawUnload = true;
+        }
+
+        @org.bukkit.event.EventHandler(priority = org.bukkit.event.EventPriority.MONITOR)
+        public void loaded(org.bukkit.event.world.ChunkLoadEvent event) {
+            if (sawUnload && matches(event.getChunk())) sawLoad = true;
+        }
+
+        boolean available() {
+            if (done || !requested) return true;
+            if (world.isChunkLoaded(768, 768)) {
+                require(absent == 0 && !sawLoad, "Unexpected chunk reload");
+                return true;
+            }
+            require(sawUnload, "Missing unload event");
+            if (++absent == 1) {
+                before = activeOp.getProgress();
+                require(before >= active.last && before <= active.last + 1 && before < active.spec.paid(),
+                        "Chunk did not unload during an active burn");
+            }
+            require(activeOp.getProgress() == before && blockedOp.getProgress() == 40, "Offline tick");
+            if (absent < 40) return false;
+            var chunk = world.getChunkAt(768, 768);
+            require(chunk.addPluginChunkTicket(plugin) && sawLoad, "Reload not observed");
+            Slimefun.getDatabaseManager().getBlockDataController().getChunkData(chunk);
+            require(active.generator.getMachineProcessor().getOperation(active.source) == activeOp
+                    && blocked.generator.getMachineProcessor().getOperation(blocked.source) == blockedOp,
+                    "Reload replaced an in-flight operation");
+            for (var test : List.of(active, blocked)) {
+                require(StorageCacheUtils.getBlock(test.source) == test.owner
+                        && StorageCacheUtils.getMenu(test.source) == test.menu, "Lost owner or menu");
+                test.reloaded = true;
+            }
+            done = true;
+            org.bukkit.event.HandlerList.unregisterAll(this);
+            plugin.getLogger().info("SFUG_CHUNK_PASS absent=" + absent + " active=" + before + " blocked=40");
+            return true;
+        }
+
+        void requestWhenReady() {
+            if (requested || active.last < 42 || blocked.last != 40) return;
+            activeOp = Objects.requireNonNull(active.generator.getMachineProcessor().getOperation(active.source));
+            blockedOp = Objects.requireNonNull(blocked.generator.getMachineProcessor().getOperation(blocked.source));
+            requested = true;
+            require(world.removePluginChunkTicket(768, 768, plugin), "Chunk ticket missing");
+            world.unloadChunkRequest(768, 768);
+            plugin.getLogger().info("SFUG_CHUNK_REQUEST active=" + active.last + " blocked=" + blocked.last);
+        }
+    }
+
     static void observe(RuntimeProbe plugin, World world, boolean restart, Runnable pass, Consumer<Throwable> fail) {
         try {
             require(Boolean.getBoolean("sfug.runtime.probe") && Bukkit.getOnlinePlayers().isEmpty()
                     && world.getName().equals("smoke-world") && Bukkit.isPrimaryThread(), "Non-fixture server");
             var tests = CASES.stream().map(test -> new Observation(world, test, restart)).toList();
+            var cycle = restart ? null : new ChunkCycle(plugin, world, tests);
             var ticker = Slimefun.getTickerTask();
             // Keep the independent long-energy/cargo fixture at its exact earlier baseline.
             ticker.pauseMachineTicker(new Location(world, 8194, 72, 8194));
@@ -227,16 +356,20 @@ final class NativeRecoveryProbe {
 
                 @Override public void run() {
                     try {
-                        for (var test : tests) test.sample();
+                        boolean available = cycle == null || cycle.available();
+                        for (var test : tests) {
+                            if (!test.spec.lifecycle() || available) test.sample();
+                        }
+                        if (cycle != null) cycle.requestWhenReady();
                         if (++age % 200 == 0) plugin.getLogger().info("SFUG_LIVE_PROGRESS "
                                 + tests.stream().map(t -> t.spec.y + "=" + t.last).toList());
                         require(age < 1900, "Scheduled EnergyNet timeout");
-                        if (tests.stream().allMatch(t -> t.done)) {
+                        if ((cycle == null || cycle.done) && tests.stream().allMatch(t -> t.done)) {
                             cancel();
                             ticker.pauseItemTicker(REGULATOR);
                             for (var test : tests) plugin.getLogger().info("SFUG_LIVE_CASE y=" + test.spec.y
                                     + " ticks=" + test.last + " joules=" + (test.last * test.spec.rate())
-                                    + " withdrawn=" + test.withdrawn);
+                                    + " withdrawn=" + test.withdrawn + " retired=" + test.retiredTicks);
                             plugin.getLogger().info("SFUG_LIVE_PASS " + (restart ? "restart" : "first") + " cases=" + tests.size());
                             pass.run();
                         }

@@ -14,6 +14,10 @@ from storage_audit import decode_data, digest, require
 
 # Y, item suffix, ticks, first stop, J/tick, pending return
 CASES = (
+    (120, "ENLARGED_LAVA_GENERATOR", 80, 72, 10, True),
+    (145, "DRAGON_BREATH_GENERATOR", 40, 40, 18, True),
+    (170, "DRAGON_BREATH_GENERATOR", 40, 9, 18, True),
+    (195, "DRAGON_BREATH_GENERATOR", 40, 7, 18, True),
     (190, "DRAGON_BREATH_GENERATOR", 40, 13, 18, True),
     (210, "ENLARGED_LAVA_GENERATOR", 80, 26, 10, True),
     (230, "DRAGON_BREATH_GENERATOR", 40, 40, 18, True),
@@ -33,7 +37,8 @@ def verify_payload(data, lineage, key, machine, y, charge, total, progress, rate
     encoded = base64.b64decode(data["live-fuel-checkpoint"], validate=True)
     body, digest_bytes = encoded[:-32], encoded[-32:]
     require(hashlib.sha256(body).digest() == digest_bytes, "Bad payload digest")
-    require(body[:5] == b"SFFC\x02" and struct.unpack_from(">iii", body, 21) == (4105, y, 4108),
+    xyz = (12297, y, 12296) if y in (120, 145, 170, 195) else (4105, y, 4108)
+    require(body[:5] == b"SFFC\x02" and struct.unpack_from(">iii", body, 21) == xyz,
             "Wrong version or position " + key)
     size, = struct.unpack_from(">H", body, 33)
     require(body[35:35 + size].decode() == machine, "Machine mismatch")
@@ -54,9 +59,9 @@ def verify_payload(data, lineage, key, machine, y, charge, total, progress, rate
 
 
 def read_rows(con, phase, lineage):
-    def read(key, machine):
+    def read(key, machine, chunk):
         parent = con.execute("SELECT sf_id,chunk FROM block_record WHERE loc=?", (key,)).fetchall()
-        require(parent == [(machine, "smoke-world;256:256")], "Parent changed " + key)
+        require(parent == [(machine, chunk)], "Parent changed " + key)
         raw = con.execute("SELECT data_key,data_val FROM block_data WHERE loc=?", (key,)).fetchall()
         fields = {k: decode_data(v) for k, v in raw}
         require(len(fields) == len(raw), "Duplicate metadata")
@@ -71,9 +76,11 @@ def read_rows(con, phase, lineage):
     for y, suffix, total, paid, rate, product in CASES:
         blocked = paid == total
         machine = "SFUG_" + suffix
-        key = f"smoke-world;4105:{y}:4108"
-        data, slots = read(key, machine)
-        dest, inventory = read(f"smoke-world;4103:{y}:4108", "SFUG_PHI_ELECTRICITY_STORAGE")
+        x, z = (12297, 12296) if y in (120, 145, 170, 195) else (4105, 4108)
+        key = f"smoke-world;{x}:{y}:{z}"
+        chunk = f"smoke-world;{x >> 4}:{z >> 4}"
+        data, slots = read(key, machine, chunk)
+        dest, inventory = read(f"smoke-world;{x-2}:{y}:{z}", "SFUG_PHI_ELECTRICITY_STORAGE", chunk)
         require(not inventory, "Unexpected receiver inventory")
         progress = paid if phase == "first" else total
         charge = int(data.get("energy-charge", "0"))
@@ -81,7 +88,8 @@ def read_rows(con, phase, lineage):
         initial = 4_294_967_296 + 476 if y == 300 else 3_000_000_073
         debit = 2048 if y == 300 and phase != "first" else 0
         require(charge == (512 if y == 300 and phase == "first" else 0), "Unexpected buffer " + key)
-        require(charge + receiver + debit == initial + rate * progress, "Incorrect live credit " + key)
+        retired = 5 if y == 170 else 8 if y == 195 and phase != "first" else 0
+        require(charge + receiver + debit == initial + rate * (progress + retired), "Incorrect live credit " + key)
         outputs = {24, 25, 50, 51, 52, 53} if suffix.startswith("ENLARGED_") else {24, 25}
         other = {20, 48} if y == 240 else {20}
         require(other <= set(slots), "Missing adjacent inventory " + key)
@@ -96,7 +104,7 @@ def read_rows(con, phase, lineage):
         else:
             require(not fields, "Completed fuel could replay " + key)
             payload = None
-        rows[key] = dict(machine=machine, receiver=receiver, progress=progress, buffer=charge, joules=rate*progress,
+        rows[key] = dict(machine=machine, receiver=receiver, progress=progress, buffer=charge, joules=rate*(progress + retired), retired=retired,
                          slots={str(k): v for k, v in slots.items()}, payload=payload, blocked=blocked, debit=debit)
     if phase == "first":
         for field in ("owner", "burn"):

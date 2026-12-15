@@ -54,6 +54,7 @@ public final class RuntimeProbe extends JavaPlugin {
     private static final String RUNE = "SFUG_RUNE_COMPLEX_ENDER";
     private static final long RESTART_CHARGE = 3_294_967_296L;
     private Chunk heldChunk;
+    private Chunk lifecycleChunk;
     private Chunk networkChunk;
     static final long NETWORK_INITIAL = 3_000_000_016L;
     private static final String BIO_REFINERY = "SFUG_BIOFUEL_REFINERY";
@@ -125,6 +126,9 @@ public final class RuntimeProbe extends JavaPlugin {
             FuelChainProbe.pauseTickers();
             Slimefun.getTickerTask().pauseItemTicker("ENERGY_REGULATOR");
             Slimefun.getTickerTask().pauseItemTicker("CARGO_MANAGER");
+            lifecycleChunk = world.getChunkAt(768, 768);
+            lifecycleChunk.addPluginChunkTicket(this);
+            Slimefun.getDatabaseManager().getBlockDataController().getChunkData(lifecycleChunk);
             heldChunk = world.getChunkAt(256, 256);
             heldChunk.addPluginChunkTicket(this);
             Slimefun.getDatabaseManager().getBlockDataController().getChunkData(heldChunk);
@@ -161,6 +165,9 @@ public final class RuntimeProbe extends JavaPlugin {
     public void onDisable() {
         if (networkChunk != null) {
             networkChunk.removePluginChunkTicket(this);
+        }
+        if (lifecycleChunk != null) {
+            lifecycleChunk.getWorld().removePluginChunkTicket(768, 768, this);
         }
         if (heldChunk != null) {
             heldChunk.removePluginChunkTicket(this);

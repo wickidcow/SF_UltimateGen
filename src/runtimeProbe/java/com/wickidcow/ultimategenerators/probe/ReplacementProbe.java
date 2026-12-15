@@ -204,7 +204,7 @@ final class ReplacementProbe {
         replacement.setData(MARKER, "new-ender");
     }
 
-    private static void destroy(Location location, Map<String, Integer> expected) {
+    static void destroy(Location location, Map<String, Integer> expected) {
         check(Slimefun.getSchedulerService().isOwnedByCurrentRegion(location),
                 "Replacement removal lost owner");
         Location center = location.clone().add(0.5, 0.5, 0.5);
