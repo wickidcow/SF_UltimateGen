@@ -98,7 +98,8 @@ public final class RuntimeProbe extends JavaPlugin {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof ConsoleCommandSender) || !Boolean.getBoolean("sfug.runtime.probe")
-                || args.length != 1 || !java.util.Set.of("first", "restart", "creative-enabled", "creative-disabled").contains(args[0]) || started) {
+                || args.length != 1 || !java.util.Set.of("first", "restart", "creative-enabled", "creative-disabled",
+                        "crash-cut", "crash-recover", "crash-recheck").contains(args[0]) || started) {
             return true;
         }
         started = true;
@@ -126,6 +127,14 @@ public final class RuntimeProbe extends JavaPlugin {
             FuelChainProbe.pauseTickers();
             Slimefun.getTickerTask().pauseItemTicker("ENERGY_REGULATOR");
             Slimefun.getTickerTask().pauseItemTicker("CARGO_MANAGER");
+            if (phase.startsWith("crash-")) {
+                heldChunk = world.getChunkAt(256, 256);
+                heldChunk.addPluginChunkTicket(this);
+                Slimefun.getDatabaseManager().getBlockDataController().getChunkData(heldChunk);
+                new CrashFuelProbe(this, world, phase, () -> pass(phase),
+                        failure -> fail(phase, failure)).runTaskTimer(this, 1L, 1L);
+                return true;
+            }
             lifecycleChunk = world.getChunkAt(768, 768);
             lifecycleChunk.addPluginChunkTicket(this);
             Slimefun.getDatabaseManager().getBlockDataController().getChunkData(lifecycleChunk);

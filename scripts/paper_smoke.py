@@ -280,7 +280,7 @@ def validate_log(log, phase=None, software=None, *, core_version=CORE_VERSION):
         for label in labels:
             if f"SFUG_CREATIVE {phase} {label} PASS" not in log:
                 raise RuntimeError(f"Missing creative runtime result: {phase}/{label}")
-    if phase is not None and not creative and software != "folia":
+    if phase in ("first", "restart") and software != "folia":
         for category in ("FUEL_CHAIN", "SOLAR_STORAGE", "EXPANDED_FUEL", "MODULAR_CYCLE", "REFINERY_RESTART", "IDLE_FUEL", "EXPANDED_CARGO", "REPLACEMENT"):
             if f"SFUG_{category} {phase} PASS" not in log:
                 raise RuntimeError(f"Missing native result: {category}/{phase}")
@@ -396,6 +396,15 @@ def boot_once(directory, label, software, permit_leaf_bootstrap, *, core_version
                 if process.poll() is not None or time.monotonic() >= probe_deadline:
                     raise RuntimeError(f"{label}: native gameplay result missing")
                 time.sleep(1)
+            if label == "crash-cut":
+                if directory.name != "guard-interruption" or software != "paper":
+                    raise RuntimeError("Interruption is restricted to the disposable Paper clone")
+                if "SFUG_CRASH crash-cut dragon=90 bottles=1 lava=0 bio=0" not in content:
+                    raise RuntimeError("Unexpected interruption boundary")
+                process.kill()
+                if process.wait(timeout=30) != -9:
+                    raise RuntimeError("Expected abrupt child exit")
+                return True
             process.stdin.write(b"stop\n")
             process.stdin.flush()
             if process.wait(timeout=90) != 0:
@@ -493,6 +502,9 @@ def main(argv=None, *, core_candidate=None, reviewed_paper=None, checkpoint_audi
     if checkpoint_audit is not None:
         receipt["controller_first_sha256"] = checkpoint_audit(directory, "first")
     (directory / "runtime-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+    if checkpoint_audit is not None and args.software == "paper":
+        import crash_audit
+        receipt["interruption_sha256"] = crash_audit.run(directory, core_version, boot_once, digest)
     boot(directory, "restart", args.software, core_version=core_version)
     receipt["restart_storage_sha256"] = audit_stopped_server(directory, "restart", args.software)
     if checkpoint_audit is not None:

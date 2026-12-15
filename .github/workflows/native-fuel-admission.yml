@@ -1,4 +1,4 @@
-name: Live EnergyNet unload and owner retirement
+name: Live EnergyNet interrupted restart and dormant fuel
 
 on:
   push:
@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: wickidcow/Slimefun-Legacy
-          ref: 8722fd8be3a11ce2f810377e0842c868c0e5f541
+          ref: a2768b3d91f99440c30d19f8d5a02dfd73ab69ef
           persist-credentials: false
       - uses: actions/setup-java@v5
         with:
@@ -30,7 +30,7 @@ jobs:
           set -euo pipefail
           mkdir inputs
           git rev-parse HEAD > inputs/core.commit
-          test "$(cat inputs/core.commit)" = '8722fd8be3a11ce2f810377e0842c868c0e5f541'
+          test "$(cat inputs/core.commit)" = 'a2768b3d91f99440c30d19f8d5a02dfd73ab69ef'
           gradle shadowJar --no-daemon
           ls -l build/libs
           cp build/libs/Slimefun-4.1.84.jar inputs/candidate.jar
@@ -149,3 +149,4 @@ jobs:
             build/guard-paper/smoke-result.txt
             build/guard-paper/controller-*.json
             build/guard-paper/fuel-proof.json
+            build/guard-paper/interruption.json

@@ -39,6 +39,7 @@ def main(lane):
     receipt = json.loads((work / "runtime-receipt.json").read_text())
     assert receipt["completed"] and receipt["server_sha256"] == pin["sha256"]
     assert receipt["addon_sha256"] == lock["addon_sha256"]
+    assert receipt["interruption_sha256"] == paper_smoke.digest(work / "interruption.json")
     restart = (work / "restart.console.log").read_text(errors="replace")
     assert log.count("SFUG_CHUNK_PASS absent=40 active=") == 1
     assert log.count("SFUG_CHUNK_RESUME y=120 progress=") == 1
