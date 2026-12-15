@@ -18,6 +18,64 @@ def records(path):
     return result
 
 
+def payment_audit(con, directory, phase):
+    measured = [line.split("\t") for line in (directory / "measured-fuel.tsv").read_text().splitlines()]
+    require(len(measured) == 2 and all(len(r) == 10 for r in measured), "Expected two measured intervals")
+    results = {}
+    if phase != "first":
+        credits = [line.split("\t") for line in (directory / "credited-fuel.tsv").read_text().splitlines()]
+        require(len(credits) == 2 and all(len(r) == 4 for r in credits), "Expected two receiver records")
+
+    def data(key, sfid):
+        parent = con.execute("SELECT sf_id,chunk FROM block_record WHERE loc=?", (key,)).fetchall()
+        require(parent == [(sfid, "smoke-world;256:256")], "Payment parent changed")
+        raw = con.execute("SELECT data_key,data_val FROM block_data WHERE loc=?", (key,)).fetchall()
+        fields = {k: decode_data(v) for k, v in raw}
+        require(len(raw) == len(fields), "Duplicate payment metadata")
+        slots = con.execute("SELECT i_slot,i_item FROM block_inventory WHERE loc=?", (key,)).fetchall()
+        return fields, {str(n): hashlib.sha256(blob).hexdigest() for n, blob in slots}
+
+    for index, row in enumerate(measured):
+        source, sfid, generation, revision, operation, buffer, receiver, account, ticks, joules = row
+        x = (4098, 4109)[index]
+        delta = (486, 540)[index]
+        require(source == f"smoke-world;{x}:200:4108" and receiver == f"smoke-world;{x}:203:4108"
+                and sfid == ("SFUG_DRAGON_BREATH_GENERATOR", "SFUG_ENLARGED_LAVA_GENERATOR")[index]
+                and int(ticks) == (27, 54)[index] and int(joules) == delta and buffer == "73", "Measurement drift")
+        require(len({uuid.UUID(x) for x in (generation, revision, operation, account)}) == 4, "Reused identity")
+        source_data, slots = data(source, sfid)
+        dest_data, dest_slots = data(receiver, "SFUG_PHI_ELECTRICITY_STORAGE")
+        require(set(slots) == {"20"} and not dest_slots, "Unexpected receiver or generator inventory")
+        require({k for k in source_data if k.startswith("native-fuel-")} == {
+            "native-fuel-checkpoint", "native-fuel-operation", "native-fuel-revision", "native-fuel-generation"
+        } and source_data["native-fuel-generation"] == generation and source_data["native-fuel-operation"] == operation
+            and source_data["energy-charge"] == buffer, "Claim, generation or stored charge changed")
+        wanted = 3_000_000_000
+        if phase != "first":
+            key, new_revision, dest, amount = credits[index]
+            wanted += delta
+            require(key == source and dest == receiver and int(amount) == wanted and new_revision != revision
+                    and str(uuid.UUID(new_revision)) == new_revision, "Wrong credit receipt")
+            revision = new_revision
+        require(dest_data["energy-settlement-generation"] == account and dest_data["energy-charge"] == str(wanted)
+                and source_data["native-fuel-revision"] == revision, "Wrong stored credit or revision")
+        results[source] = dict(charge=wanted, delta=delta, revision=revision, slots=slots,
+                               checkpoint=hashlib.sha256(source_data.pop("native-fuel-checkpoint").encode()).hexdigest(),
+                               metadata={k: v for k, v in source_data.items() if k != "native-fuel-revision"},
+                               receiver={k: v for k, v in dest_data.items() if k != "energy-charge"})
+    if phase != "first":
+        start = json.loads((directory / "controller-first.json").read_text())["payments"]
+        for key, row in results.items():
+            old = start[key]
+            require(row["checkpoint"] != old["checkpoint"] and row["charge"] == old["charge"] + row["delta"]
+                    and {**row, **{k: old[k] for k in ("checkpoint", "charge", "revision")}} == old,
+                    "Payment changed unrelated stored state")
+        if phase == "final":
+            require(results == json.loads((directory / "controller-restart.json").read_text())["payments"],
+                    "Payment changed on later boots")
+    return results
+
+
 def audit(directory, phase):
     root = directory / "data-storage" / "Slimefun"
     db = root / "block-storage.db"
@@ -38,6 +96,7 @@ def audit(directory, phase):
             con.execute("PRAGMA query_only=ON")
             require(con.execute("PRAGMA integrity_check").fetchall() == [("ok",)], "SQLite integrity")
             require(not con.execute("PRAGMA foreign_key_check").fetchall(), "Orphaned storage row")
+            payments = payment_audit(con, directory, phase)
             for lava in (False, True):
                 for blocked in (False, True):
                     key = f"smoke-world;{4109 if lava else 4098}:{197 if blocked else 194}:4108"
@@ -88,7 +147,7 @@ def audit(directory, phase):
         if phase == "final":
             require(rows == json.loads((directory / "controller-restart.json").read_text())["rows"],
                     "Suspended revision changed on another boot")
-    proof = dict(phase=phase, rows=rows, database_files=checksums)
+    proof = dict(phase=phase, rows=rows, payments=payments, database_files=checksums)
     output = directory / f"controller-{phase}.json"
     output.write_text(json.dumps(proof, indent=2, sort_keys=True) + "\n")
     print("CONTROLLER_STORAGE_PASS", phase, len(rows), digest(output))

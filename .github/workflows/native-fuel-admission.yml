@@ -1,4 +1,4 @@
-name: Native fuel recovery under cache load
+name: Controlled recovery to Phi storage
 
 on:
   push:
@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: wickidcow/Slimefun-Legacy
-          ref: da80d187ab8cbe374505376cd855cd6aa79d03d3
+          ref: eb7a5e97ccee522399717815ae04dbb4d0c11ecb
           persist-credentials: false
       - uses: actions/setup-java@v5
         with:
@@ -25,12 +25,24 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.9.2'
-      - name: Build isolated post-v84 core
+      - uses: actions/checkout@v6
+        with:
+          path: diagnostic-fixture
+          sparse-checkout: scripts/fixtures
+          persist-credentials: false
+      - name: Build disposable core with the package-local payment fixture
         run: |
           set -euo pipefail
           mkdir inputs
           git rev-parse HEAD > inputs/core.commit
-          test "$(cat inputs/core.commit)" = 'da80d187ab8cbe374505376cd855cd6aa79d03d3'
+          test "$(cat inputs/core.commit)" = 'eb7a5e97ccee522399717815ae04dbb4d0c11ecb'
+          test "$(git -C diagnostic-fixture rev-parse HEAD)" = "$GITHUB_SHA"
+          fixture=scripts/fixtures/ControllerPaymentFixture.java
+          target=src/main/java/com/xzavier0722/mc/plugin/slimefun4/storage/controller/ControllerPaymentFixture.java
+          test ! -e "$target"
+          cp "diagnostic-fixture/$fixture" "$target"
+          sha256sum "$target" | cut -d' ' -f1 > inputs/fixture.sha256
+          git diff --exit-code
           gradle shadowJar --no-daemon
           ls -l build/libs
           cp build/libs/Slimefun-4.1.84.jar inputs/candidate.jar
@@ -39,6 +51,7 @@ jobs:
           import zipfile
           with zipfile.ZipFile("candidate.jar") as jar:
               assert jar.testzip() is None
+              assert "com/xzavier0722/mc/plugin/slimefun4/storage/controller/ControllerPaymentFixture.class" in jar.namelist()
               assert b"permitsNativeFuelTick" in jar.read("me/mrCookieSlime/Slimefun/Objects/SlimefunItem/abstractItems/AGenerator.class")
               assert "io/github/thebusybiscuit/slimefun4/implementation/operations/FuelCheckpointHandoff.class" in jar.namelist()
           PY
@@ -139,6 +152,7 @@ jobs:
           path: |
             inputs/*-hashes.txt
             inputs/core.commit
+            inputs/fixture.sha256
             inputs/results/*.xml
             compatibility/native-guard.json
             build/guard-paper/*.console.log

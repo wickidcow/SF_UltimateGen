@@ -2,11 +2,13 @@ package com.wickidcow.ultimategenerators.probe;
 
 import com.xzavier0722.mc.plugin.slimefun4.storage.common.FuelCheckpointBatch;
 import com.xzavier0722.mc.plugin.slimefun4.storage.controller.ASlimefunDataContainer;
+import com.xzavier0722.mc.plugin.slimefun4.storage.controller.ControllerPaymentFixture;
 import com.xzavier0722.mc.plugin.slimefun4.storage.controller.NativeFuelRecovery;
 import com.xzavier0722.mc.plugin.slimefun4.storage.controller.SlimefunBlockData;
 import com.xzavier0722.mc.plugin.slimefun4.storage.util.ItemStackDataCodec;
 import com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
+import io.github.thebusybiscuit.slimefun4.core.attributes.EnergyNetComponent;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
 import io.github.thebusybiscuit.slimefun4.implementation.operations.FuelCheckpointPlanner;
 import io.github.thebusybiscuit.slimefun4.implementation.operations.FuelCheckpointPlanner.Machine;
@@ -39,6 +41,9 @@ final class NativeRecoveryProbe {
     private static final Path IDENTITIES = Path.of("expected-fuel.tsv");
     private static final Path SUSPENDED = Path.of("suspended-fuel.tsv");
     private static final long CHARGE = 73L;
+    private static final String PHI = "SFUG_PHI_ELECTRICITY_STORAGE";
+    private static final long START = 3_000_000_000L;
+    private static final Path MEASURED = Path.of("measured-fuel.tsv");
     // Only the main thread of this disposable single-restart plugin touches these.
     private static int lookups;
     private static int writeAttempts;
@@ -84,8 +89,12 @@ final class NativeRecoveryProbe {
     static void seed(World world) throws Exception {
         requireFixture(world);
         List<String> records = new ArrayList<>();
-        for (var test : CASES) {
+        List<String> payments = new ArrayList<>();
+        for (int index = 0; index < CASES.length + 2; index++) {
+            var test = CASES[index % CASES.length];
             var pos = test.location(world);
+            boolean payment = index >= CASES.length;
+            if (payment) pos.add(0, 6, 0);
             var generator = generator(test);
             var recipe = test.recipe();
             require(StorageCacheUtils.getBlock(pos) == null, "occupied fixture");
@@ -138,9 +147,39 @@ final class NativeRecoveryProbe {
                 }
             }
             owner.setData("sfug-fuel-fixture", "retain-" + generation);
-            records.add(String.join("\t", owner.getKey(), test.id(), generation.toString(), revision.toString(),
-                    operation.toString(), Long.toString(CHARGE)));
+            String identity = String.join("\t", owner.getKey(), test.id(), generation.toString(), revision.toString(),
+                    operation.toString(), Long.toString(CHARGE));
+            if (!payment) {
+                records.add(identity);
+                continue;
+            }
+            // Separate test owners. Measure the exact unallocated interval from
+            // real native provider calls after the saved progress boundary.
+            long joules = 0;
+            int steps = 0;
+            while (!nativeOperation.isFinished()) {
+                require(++steps <= test.total(), "provider did not finish");
+                long produced = generator.getGeneratedOutputLong(pos, data);
+                require(produced == test.rate(), "provider rate drifted");
+                joules = Math.addExact(joules, produced);
+            }
+            require(steps == test.total() - test.paid() && generator.getChargeLong(pos, data) == CHARGE
+                    && menu.getItemInSlot(24) == null, "generation changed balances or completed a result");
+            var dest = pos.clone().add(0, 3, 0);
+            var item = Objects.requireNonNull(SlimefunItem.getById(PHI));
+            var storage = (EnergyNetComponent) item;
+            require(StorageCacheUtils.getBlock(dest) == null, "occupied storage");
+            dest.getBlock().setType(item.getItem().getType(), false);
+            var receiver = Slimefun.getDatabaseManager().getBlockDataController().createBlock(dest, PHI);
+            var account = UUID.randomUUID();
+            receiver.setData("energy-settlement-generation", account.toString());
+            storage.setCharge(dest, START, (ASlimefunDataContainer) receiver);
+            require(storage.getChargeLong(dest, (ASlimefunDataContainer) receiver) == START, "starting Phi balance");
+            payments.add(String.join("\t", identity, receiver.getKey(), account.toString(),
+                    Integer.toString(steps), Long.toString(joules)));
+            Bukkit.getLogger().info("SFUG_PAYMENT_MEASURE " + test.id() + " ticks=" + steps + " joules=" + joules);
         }
+        Files.write(MEASURED, payments, StandardOpenOption.CREATE_NEW);
         Files.write(IDENTITIES, records, StandardOpenOption.CREATE_NEW);
         Bukkit.getLogger().info("SFUG_CONTROLLER_SEED PASS cases=4 charge=73");
     }
@@ -160,6 +199,11 @@ final class NativeRecoveryProbe {
                 require(StorageCacheUtils.getMenu(pos) == null, "menu exposed before recovery");
                 ready = false;
             }
+        }
+        for (int index = 0; index < 2; index++) {
+            var pos = CASES[index].location(world).add(0, 6, 0);
+            if (StorageCacheUtils.getBlock(pos) == null
+                    || StorageCacheUtils.getBlock(pos.clone().add(0, 3, 0)) == null) return false;
         }
         return ready;
     }
@@ -248,11 +292,69 @@ final class NativeRecoveryProbe {
                         }
                         Bukkit.getLogger().info("SFUG_CACHE_GUARD PASS cases=" + pending.size()
                                 + " lookups=" + lookups + " writes=" + writeAttempts + " stale=" + replays.size());
-                        success.run();
+                        verifyPayments(plugin, pending.get(0).owner().getLocation().getWorld(), success, failure);
                     } catch (Throwable problem) {
                         failure.accept(problem);
                     }
                 }));
+    }
+
+    private record Transfer(SlimefunBlockData source, SlimefunBlockData receiver, long joules,
+            CompletableFuture<UUID> result) {}
+
+    private static void verifyPayments(RuntimeProbe plugin, World world, Runnable success,
+            java.util.function.Consumer<Throwable> failure) throws Exception {
+        requireFixture(world);
+        var evidence = Files.readAllLines(MEASURED);
+        require(evidence.size() == 2, "missing provider observations");
+        List<Transfer> transfers = new ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            var fields = evidence.get(i).split("\t", -1);
+            var test = CASES[i];
+            var pos = test.location(world).add(0, 6, 0);
+            var block = Objects.requireNonNull(StorageCacheUtils.getBlock(pos));
+            var dest = Objects.requireNonNull(StorageCacheUtils.getBlock(pos.clone().add(0, 3, 0)));
+            require(fields.length == 10 && block.getKey().equals(fields[0]) && test.id().equals(fields[1])
+                    && fields[5].equals("73") && dest.getKey().equals(fields[6]), "fixture identity conflict");
+            var expected = new NativeFuelRecovery.Expected(UUID.fromString(fields[2]), UUID.fromString(fields[3]),
+                    UUID.fromString(fields[4]), CHARGE);
+            long joules = Long.parseLong(fields[9]);
+            var result = ControllerPaymentFixture.apply(block, dest, generator(test), test.recipe(), expected,
+                    UUID.fromString(fields[7]), Integer.parseInt(fields[8]), joules);
+            transfers.add(new Transfer(block, dest, joules, result));
+        }
+        CompletableFuture.allOf(transfers.stream().map(Transfer::result).toArray(CompletableFuture[]::new))
+                .whenComplete((ignored, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (error != null) failure.accept(error);
+                    else verifyHydration(plugin, transfers, 0, success, failure);
+                }));
+    }
+
+    private static void verifyHydration(RuntimeProbe plugin, List<Transfer> transfers, int attempt,
+            Runnable success, java.util.function.Consumer<Throwable> failure) {
+        try {
+            if (transfers.stream().anyMatch(transfer -> !transfer.receiver().isDataLoaded())) {
+                require(attempt < 80, "Phi hydration timed out");
+                Bukkit.getScheduler().runTaskLater(plugin,
+                        () -> verifyHydration(plugin, transfers, attempt + 1, success, failure), 2L);
+                return;
+            }
+            List<String> reports = new ArrayList<>();
+            for (var transfer : transfers) {
+                var dest = transfer.receiver().getLocation();
+                long stored = ((EnergyNetComponent) SlimefunItem.getById(PHI)).getChargeLong(dest);
+                require(StorageCacheUtils.getBlock(dest) == transfer.receiver() && stored == START + transfer.joules()
+                        && !transfer.source().isDataLoaded() && transfer.source().getBlockMenu() == null,
+                        "incorrect hydrated payment");
+                reports.add(String.join("\t", transfer.source().getKey(), transfer.result().getNow(null).toString(),
+                        transfer.receiver().getKey(), Long.toString(stored)));
+            }
+            Files.write(Path.of("credited-fuel.tsv"), reports, StandardOpenOption.CREATE_NEW);
+            Bukkit.getLogger().info("SFUG_PAYMENT_PASS dragon=486 lava=540 receivers=2 stale=2");
+            success.run();
+        } catch (Throwable problem) {
+            failure.accept(problem);
+        }
     }
 
     private static void verify(World world, List<Pending> pending) throws Exception {

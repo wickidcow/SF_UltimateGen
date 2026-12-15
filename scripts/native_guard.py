@@ -23,7 +23,10 @@ def main(lane):
     inputs = pathlib.Path("inputs")
     core = inputs / "candidate.jar"
     assert (inputs / "core.commit").read_text().strip() == lock["core"]
-    candidate = dict(source=lock["core"], descriptor_version="4.1.84", sha256=paper_smoke.digest(core))
+    fixture = paper_smoke.digest(pathlib.Path("scripts/fixtures/ControllerPaymentFixture.java"))
+    assert fixture == (inputs / "fixture.sha256").read_text().strip()
+    candidate = dict(source=lock["core"], descriptor_version="4.1.84", sha256=paper_smoke.digest(core),
+                     fixture_sha256=fixture, test_only=True)
     work = pathlib.Path("build/guard-paper")
     paper_smoke.main([
         "--minecraft", pin["minecraft"], "--server-build", str(pin["build"]),
@@ -43,9 +46,14 @@ def main(lane):
     assert restart.count("SFUG_CONTROLLER_SUSPEND PASS cases=4") == 1
     assert restart.count("SFUG_CONTROLLER_SUSPEND SFUG_") == 4
     assert restart.count("SFUG_CACHE_GUARD PASS cases=4 lookups=4096 writes=24 stale=4") == 1
+    assert log.count("SFUG_PAYMENT_MEASURE SFUG_DRAGON_BREATH_GENERATOR ticks=27 joules=486") == 1
+    assert log.count("SFUG_PAYMENT_MEASURE SFUG_ENLARGED_LAVA_GENERATOR ticks=54 joules=540") == 1
+    assert restart.count("SFUG_PAYMENT_PASS dragon=486 lava=540 receivers=2 stale=2") == 1
     for phase in ("first", "restart", "final"):
         assert receipt[f"controller_{phase}_sha256"] == paper_smoke.digest(work / f"controller-{phase}.json")
-    proof = dict(scope="normal server DB, test-seeded active records, controller restore and suspension",
+    proof = dict(scope="test-only core fixture, measured unallocated output, controlled payment and suspension",
+                 fixture_sha256=fixture, measured=paper_smoke.digest(work / "measured-fuel.tsv"),
+                 credited=paper_smoke.digest(work / "credited-fuel.tsv"),
                  cache=dict(lookups=4096, attempted_writes=24, stale_requests_refused=4),
                  core=lock["core"], source=source, lane=lane, addon=receipt["addon_sha256"],
                  restart_log=receipt["restart_log_sha256"], audits={
