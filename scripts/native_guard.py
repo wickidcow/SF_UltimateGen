@@ -23,10 +23,8 @@ def main(lane):
     inputs = pathlib.Path("inputs")
     core = inputs / "candidate.jar"
     assert (inputs / "core.commit").read_text().strip() == lock["core"]
-    fixture = paper_smoke.digest(pathlib.Path("scripts/fixtures/ControllerPaymentFixture.java"))
-    assert fixture == (inputs / "fixture.sha256").read_text().strip()
     candidate = dict(source=lock["core"], descriptor_version="4.1.84", sha256=paper_smoke.digest(core),
-                     fixture_sha256=fixture, test_only=True)
+                     scheduled_energy_net=True)
     work = pathlib.Path("build/guard-paper")
     paper_smoke.main([
         "--minecraft", pin["minecraft"], "--server-build", str(pin["build"]),
@@ -41,25 +39,21 @@ def main(lane):
     receipt = json.loads((work / "runtime-receipt.json").read_text())
     assert receipt["completed"] and receipt["server_sha256"] == pin["sha256"]
     assert receipt["addon_sha256"] == lock["addon_sha256"]
-    assert log.count("SFUG_CONTROLLER_SEED PASS cases=4 charge=73") == 1
     restart = (work / "restart.console.log").read_text(errors="replace")
-    assert restart.count("SFUG_CONTROLLER_SUSPEND PASS cases=4") == 1
-    assert restart.count("SFUG_CONTROLLER_SUSPEND SFUG_") == 4
-    assert restart.count("SFUG_CACHE_GUARD PASS cases=4 lookups=4096 writes=24 stale=4") == 1
-    assert log.count("SFUG_PAYMENT_MEASURE SFUG_DRAGON_BREATH_GENERATOR ticks=27 joules=486") == 1
-    assert log.count("SFUG_PAYMENT_MEASURE SFUG_ENLARGED_LAVA_GENERATOR ticks=54 joules=540") == 1
-    assert restart.count("SFUG_PAYMENT_PASS dragon=486 lava=540 receivers=2 stale=2") == 1
+    for phase, console, amounts in (("first", log, (13, 26, 40, 80)), ("restart", restart, (40, 80, 40, 80))):
+        assert console.count(f"SFUG_LIVE_PASS {phase} cases=4") == 1
+        assert "Holding native fuel" not in console and "Cannot checkpoint fuel" not in console
+        for y, progress, rate in zip((190, 210, 230, 250), amounts, (18, 10, 18, 10)):
+            assert console.count(f"SFUG_LIVE_CASE y={y} ticks={progress} joules={progress*rate}") == 1
     for phase in ("first", "restart", "final"):
         assert receipt[f"controller_{phase}_sha256"] == paper_smoke.digest(work / f"controller-{phase}.json")
-    proof = dict(scope="test-only core fixture, measured unallocated output, controlled payment and suspension",
-                 fixture_sha256=fixture, measured=paper_smoke.digest(work / "measured-fuel.tsv"),
-                 credited=paper_smoke.digest(work / "credited-fuel.tsv"),
-                 cache=dict(lookups=4096, attempted_writes=24, stale_requests_refused=4),
+    proof = dict(scope="Scheduled EnergyNet, automatic clean stop and remaining native ticks",
+                 resumed_joules=[486, 540, 0, 0], returned_containers=4,
                  core=lock["core"], source=source, lane=lane, addon=receipt["addon_sha256"],
                  restart_log=receipt["restart_log_sha256"], audits={
                      p: receipt[f"controller_{p}_sha256"] for p in ("first", "restart", "final")})
     (work / "fuel-proof.json").write_text(json.dumps(proof, indent=2) + "\n")
-    print("CONTROLLER_SUSPEND_PASS", lane, proof)
+    print("SCHEDULED_ENERGYNET_PASS", lane, proof)
 
 
 if __name__ == "__main__":

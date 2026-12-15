@@ -135,7 +135,6 @@ public final class RuntimeProbe extends JavaPlugin {
                 verifyDoctor();
                 verifyDoctorRecipeControls();
                 exercise(world);
-                NativeRecoveryProbe.seed(world);
                 verifyEnergyNetwork(networkOrigin(world));
                 FuelChainProbe.run(networkOrigin(world));
                 ExpandedFuelProbe.run(networkOrigin(world));
@@ -546,7 +545,7 @@ public final class RuntimeProbe extends JavaPlugin {
             getLogger().info("SFUG_SOLAR_STORAGE restart PASS");
             getLogger().info("SFUG_FUEL_CHAIN restart PASS");
             verifyDoctor();
-            NativeRecoveryProbe.recover(this, world, () -> pass("restart"), failure -> fail("restart", failure));
+            NativeRecoveryProbe.observe(this, world, true, () -> pass("restart"), failure -> fail("restart", failure));
         } catch (Throwable failure) {
             fail("restart", failure);
         }
@@ -909,7 +908,8 @@ public final class RuntimeProbe extends JavaPlugin {
                     getLogger().info("SFUG_NETWORK_PROBE PASS: native long-energy distribution and cargo identity");
                     ExpandedCargoProbe.start(this, fixture.manager().clone().add(-6, -100, -8), () -> {
                         getLogger().info("SFUG_EXPANDED_CARGO first PASS");
-                        pass("first");
+                        NativeRecoveryProbe.observe(this, fixture.manager().getWorld(), false,
+                                () -> pass("first"), failure -> fail("first", failure));
                     }, failure -> fail("first", failure));
                     return;
                 }
