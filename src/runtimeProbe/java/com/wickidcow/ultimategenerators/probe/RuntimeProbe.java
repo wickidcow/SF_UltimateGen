@@ -18,6 +18,7 @@ import org.bukkit.block.data.Directional;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.logging.Level;
+import me.mrCookieSlime.Slimefun.Objects.SlimefunItem.abstractItems.AGenerator;
 import me.mrCookieSlime.Slimefun.api.inventory.BlockMenu;
 import me.mrCookieSlime.Slimefun.api.inventory.BlockMenuPreset;
 import me.mrCookieSlime.Slimefun.api.item_transport.ItemTransportFlow;
@@ -58,6 +59,34 @@ public final class RuntimeProbe extends JavaPlugin {
     private static final String BIO_REFINERY = "SFUG_BIOFUEL_REFINERY";
     private boolean started;
 
+    private void verifyFuelDispatch() throws ReflectiveOperationException {
+        boolean nativeAdmission;
+        try {
+            AGenerator.class.getDeclaredMethod("permitsNativeFuelTick", Location.class, ASlimefunDataContainer.class);
+            nativeAdmission = true;
+        } catch (NoSuchMethodException legacy) {
+            nativeAdmission = false;
+        }
+        var fixed = List.of(DRAGON, "SFUG_BIOFUEL_GENERATOR", "SFUG_DIESEL_GENERATOR",
+                "SFUG_NETHER_STAR_GENERATOR", "SFUG_ENLARGED_COAL_GENERATOR", "SFUG_ENLARGED_BIO_REACTOR",
+                EXPANDED_LAVA, "SFUG_ENLARGED_COMBUSTION_REACTOR");
+        for (String id : fixed) {
+            Class<?> type = item(id).getClass();
+            var dispatch = type.getMethod("getGeneratedOutput", Location.class, ASlimefunDataContainer.class);
+            check((dispatch.getDeclaringClass() == AGenerator.class) == nativeAdmission, "Wrong fuel path: " + id);
+            if (nativeAdmission) {
+                check(type.getDeclaredMethod("permitsNativeFuelTick", Location.class, ASlimefunDataContainer.class)
+                        .getReturnType() == boolean.class, "Missing live guard: " + id);
+            }
+        }
+        for (String id : List.of(ENDER, "SFUG_RAINBOW_REACTOR")) {
+            var dispatch = item(id).getClass().getMethod(
+                    "getGeneratedOutput", Location.class, ASlimefunDataContainer.class);
+            check(dispatch.getDeclaringClass() != AGenerator.class, "Bonus logic bypassed: " + id);
+        }
+        getLogger().info("SFUG_GUARD_PATH_PASS native=" + nativeAdmission + " fixed=8 variable=2");
+    }
+
     @Override
     public void onEnable() {
         if (Boolean.getBoolean("sfug.connected.craft.probe")) {
@@ -76,6 +105,7 @@ public final class RuntimeProbe extends JavaPlugin {
         try {
             World world = Objects.requireNonNull(Bukkit.getWorld("smoke-world"), "Disposable world missing");
             check(Bukkit.getOnlinePlayers().isEmpty(), "Probe requires an empty disposable server");
+            if (phase.equals("first")) verifyFuelDispatch();
             if (phase.startsWith("creative-")) {
                 CreativeProbe.start(this, world, phase);
                 return true;

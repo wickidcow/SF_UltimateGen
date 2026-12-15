@@ -44,16 +44,16 @@ final class ExpandedGeneratorSetup {
                 "Liquid Storage Expansion", SlimefunItems.ANDROID_INTERFACE_FUEL);
 
         // Keep the native output rates. Larger storage and buffers are the upgrade, not free fuel efficiency.
-        register(addon, new ExpandedCoal(groups.generators(),
+        register(addon, ExpandedCoal.create(groups.generators(),
                 item(COAL, Material.BLACK_TERRACOTTA, "Enlarged Coal Generator", 8, 256),
                 upgrade(SlimefunItems.COAL_GENERATOR, solid)), 8, 256);
-        register(addon, new ExpandedBio(groups.generators(),
+        register(addon, ExpandedBio.create(groups.generators(),
                 item(BIO, Material.GREEN_TERRACOTTA, "Enlarged Bio Reactor", 4, 512),
                 upgrade(SlimefunItems.BIO_REACTOR, solid)), 4, 512);
-        register(addon, new ExpandedLava(groups.generators(),
+        register(addon, ExpandedLava.create(groups.generators(),
                 item(LAVA, Material.ORANGE_TERRACOTTA, "Enlarged Lava Generator", 10, 2048),
                 upgrade(SlimefunItems.LAVA_GENERATOR, liquid)), 10, 2048);
-        register(addon, new ExpandedCombustion(groups.generators(),
+        register(addon, ExpandedCombustion.create(groups.generators(),
                 item(COMBUSTION, Material.BROWN_TERRACOTTA, "Enlarged Combustion Reactor", 12, 1024),
                 upgrade(SlimefunItems.COMBUSTION_REACTOR, liquid)), 12, 1024);
     }
@@ -97,46 +97,90 @@ final class ExpandedGeneratorSetup {
         generator.setCapacity(capacity).setEnergyProduction(output).register(addon);
     }
 
-    private static final class ExpandedCoal extends CoalGenerator {
-        ExpandedCoal(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe) {
+    private static class ExpandedCoal extends CoalGenerator {
+        private ExpandedCoal(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe) {
             super(group, item, RecipeType.ENHANCED_CRAFTING_TABLE, recipe);
         }
-        @Override public int getGeneratedOutput(Location location, ASlimefunDataContainer data) {
-            return GeneratorGuard.allows(this, location, data) ? super.getGeneratedOutput(location, data) : 0;
+
+        private static ExpandedCoal create(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe) {
+            if (GeneratorGuard.NATIVE_ADMISSION) return new ExpandedCoal(group, item, recipe);
+            return new ExpandedCoal(group, item, recipe) {
+                @Override public int getGeneratedOutput(Location location, ASlimefunDataContainer data) {
+                    return permitsNativeFuelTick(location, data) ? super.getGeneratedOutput(location, data) : 0;
+                }
+            };
         }
+
+        protected final boolean permitsNativeFuelTick(Location location, ASlimefunDataContainer data) {
+            return GeneratorGuard.allows(this, location, data);
+        }
+
         @Override public int[] getInputSlots() { return ExpandedSlots.inputs(); }
         @Override public int[] getOutputSlots() { return ExpandedSlots.outputs(); }
     }
 
-    private static final class ExpandedBio extends BioGenerator {
-        ExpandedBio(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe) {
+    private static class ExpandedBio extends BioGenerator {
+        private ExpandedBio(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe) {
             super(group, item, RecipeType.ENHANCED_CRAFTING_TABLE, recipe);
         }
-        @Override public int getGeneratedOutput(Location location, ASlimefunDataContainer data) {
-            return GeneratorGuard.allows(this, location, data) ? super.getGeneratedOutput(location, data) : 0;
+
+        private static ExpandedBio create(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe) {
+            if (GeneratorGuard.NATIVE_ADMISSION) return new ExpandedBio(group, item, recipe);
+            return new ExpandedBio(group, item, recipe) {
+                @Override public int getGeneratedOutput(Location location, ASlimefunDataContainer data) {
+                    return permitsNativeFuelTick(location, data) ? super.getGeneratedOutput(location, data) : 0;
+                }
+            };
         }
+
+        protected final boolean permitsNativeFuelTick(Location location, ASlimefunDataContainer data) {
+            return GeneratorGuard.allows(this, location, data);
+        }
+
         @Override public int[] getInputSlots() { return ExpandedSlots.inputs(); }
         @Override public int[] getOutputSlots() { return ExpandedSlots.outputs(); }
     }
 
-    private static final class ExpandedLava extends LavaGenerator {
-        ExpandedLava(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe) {
+    private static class ExpandedLava extends LavaGenerator {
+        private ExpandedLava(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe) {
             super(group, item, RecipeType.ENHANCED_CRAFTING_TABLE, recipe);
         }
-        @Override public int getGeneratedOutput(Location location, ASlimefunDataContainer data) {
-            return GeneratorGuard.allows(this, location, data) ? super.getGeneratedOutput(location, data) : 0;
+
+        private static ExpandedLava create(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe) {
+            if (GeneratorGuard.NATIVE_ADMISSION) return new ExpandedLava(group, item, recipe);
+            return new ExpandedLava(group, item, recipe) {
+                @Override public int getGeneratedOutput(Location location, ASlimefunDataContainer data) {
+                    return permitsNativeFuelTick(location, data) ? super.getGeneratedOutput(location, data) : 0;
+                }
+            };
         }
+
+        protected final boolean permitsNativeFuelTick(Location location, ASlimefunDataContainer data) {
+            return GeneratorGuard.allows(this, location, data);
+        }
+
         @Override public int[] getInputSlots() { return ExpandedSlots.inputs(); }
         @Override public int[] getOutputSlots() { return ExpandedSlots.outputs(); }
     }
 
-    private static final class ExpandedCombustion extends CombustionGenerator {
-        ExpandedCombustion(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe) {
+    private static class ExpandedCombustion extends CombustionGenerator {
+        private ExpandedCombustion(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe) {
             super(group, item, RecipeType.ENHANCED_CRAFTING_TABLE, recipe);
         }
-        @Override public int getGeneratedOutput(Location location, ASlimefunDataContainer data) {
-            return GeneratorGuard.allows(this, location, data) ? super.getGeneratedOutput(location, data) : 0;
+
+        private static ExpandedCombustion create(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe) {
+            if (GeneratorGuard.NATIVE_ADMISSION) return new ExpandedCombustion(group, item, recipe);
+            return new ExpandedCombustion(group, item, recipe) {
+                @Override public int getGeneratedOutput(Location location, ASlimefunDataContainer data) {
+                    return permitsNativeFuelTick(location, data) ? super.getGeneratedOutput(location, data) : 0;
+                }
+            };
         }
+
+        protected final boolean permitsNativeFuelTick(Location location, ASlimefunDataContainer data) {
+            return GeneratorGuard.allows(this, location, data);
+        }
+
         @Override public int[] getInputSlots() { return ExpandedSlots.inputs(); }
         @Override public int[] getOutputSlots() { return ExpandedSlots.outputs(); }
     }

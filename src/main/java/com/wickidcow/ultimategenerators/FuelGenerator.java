@@ -10,18 +10,31 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 
-/** Delegates fuel processing, menus, cargo and energy accounting to Slimefun Legacy. */
-class FuelGenerator extends AGenerator {
+/** Original guarded dispatch for older cores, structures and variable-output machines. */
+class FuelGenerator extends RegisteredFuelGenerator {
 
     FuelGenerator(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe,
                   GeneratorSpec spec, ItemStack fuel, ItemStack byproduct) {
-        super(group, item, RecipeType.ENHANCED_CRAFTING_TABLE, recipe);
-        // AGenerator invokes registerDefaultFuelTypes in its constructor. Register our
-        // configured recipe here instead of reading uninitialized subclass fields.
-        registerFuel(new MachineFuel(spec.fuelSeconds(), fuel.clone(),
-                byproduct == null ? null : byproduct.clone()));
-        setCapacity(spec.capacity());
-        setEnergyProduction(spec.energyPerTick());
+        super(group, item, recipe, spec, fuel, byproduct);
+    }
+
+    static AGenerator standard(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe,
+                               GeneratorSpec spec, ItemStack fuel, ItemStack byproduct) {
+        return GeneratorGuard.NATIVE_ADMISSION
+                ? new FixedRate(group, item, recipe, spec, fuel, byproduct)
+                : new FuelGenerator(group, item, recipe, spec, fuel, byproduct);
+    }
+
+    private static final class FixedRate extends RegisteredFuelGenerator {
+        FixedRate(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe,
+                  GeneratorSpec spec, ItemStack fuel, ItemStack byproduct) {
+            super(group, item, recipe, spec, fuel, byproduct);
+        }
+
+        // Also compiled against Legacy 4.1.83, which predates this protected hook.
+        protected boolean permitsNativeFuelTick(Location location, ASlimefunDataContainer data) {
+            return GeneratorGuard.allows(this, location, data);
+        }
     }
 
     @Override
@@ -33,6 +46,21 @@ class FuelGenerator extends AGenerator {
     /** Called only after live block ownership and idle fuel admission have passed. */
     protected int generateFromLiveBlock(Location location, ASlimefunDataContainer data) {
         return super.getGeneratedOutput(location, data);
+    }
+}
+
+/** Delegates fuel processing, menus, cargo and energy accounting to Slimefun Legacy. */
+abstract class RegisteredFuelGenerator extends AGenerator {
+
+    RegisteredFuelGenerator(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe,
+                  GeneratorSpec spec, ItemStack fuel, ItemStack byproduct) {
+        super(group, item, RecipeType.ENHANCED_CRAFTING_TABLE, recipe);
+        // AGenerator invokes registerDefaultFuelTypes in its constructor. Register our
+        // configured recipe here instead of reading uninitialized subclass fields.
+        registerFuel(new MachineFuel(spec.fuelSeconds(), fuel.clone(),
+                byproduct == null ? null : byproduct.clone()));
+        setCapacity(spec.capacity());
+        setEnergyProduction(spec.energyPerTick());
     }
 
     @Override

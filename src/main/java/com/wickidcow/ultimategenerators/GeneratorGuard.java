@@ -10,6 +10,24 @@ import org.bukkit.Location;
 final class GeneratorGuard {
     private GeneratorGuard() {}
 
+    // Resolve once at registration. A missing or incompatible method must
+    // always select the original guarded output override on older cores.
+    static final boolean NATIVE_ADMISSION = supportsNativeAdmission();
+
+    private static boolean supportsNativeAdmission() {
+        try {
+            var method = AGenerator.class.getDeclaredMethod(
+                    "permitsNativeFuelTick", Location.class, ASlimefunDataContainer.class);
+            int flags = method.getModifiers();
+            return method.getReturnType() == boolean.class
+                    && java.lang.reflect.Modifier.isProtected(flags)
+                    && !java.lang.reflect.Modifier.isStatic(flags)
+                    && !java.lang.reflect.Modifier.isFinal(flags);
+        } catch (NoSuchMethodException | SecurityException | LinkageError unavailable) {
+            return false;
+        }
+    }
+
     static boolean isLive(AGenerator generator, Location location, ASlimefunDataContainer data) {
         if (location == null || data == null || !data.isDataLoaded() || data.isPendingRemove()
                 || !generator.getId().equals(data.getSfId())

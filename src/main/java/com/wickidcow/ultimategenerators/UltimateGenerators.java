@@ -82,7 +82,7 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
                 item(Material.DRIED_KELP_BLOCK), item(Material.SUGAR), item(Material.DRIED_KELP_BLOCK)
         }).register(this);
 
-        new FuelGenerator(groups.generators(),
+        FuelGenerator.standard(groups.generators(),
                 generatorItem(BIO_GENERATOR, Material.LIME_TERRACOTTA, "&aBiofuel Generator", BIO_SPEC,
                         "Biofuel Pellet", "None"),
                 new ItemStack[] {
@@ -92,7 +92,7 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
                         SlimefunItems.REINFORCED_PLATE
                 }, BIO_SPEC, pellet, null).register(this);
 
-        new FuelGenerator(groups.generators(),
+        FuelGenerator.standard(groups.generators(),
                 generatorItem(DRAGON_GENERATOR, Material.MAGENTA_TERRACOTTA,
                         "&dDragon Breath Generator", DRAGON_SPEC, "Dragon Breath", "Glass Bottle"),
                 new ItemStack[] {
@@ -102,7 +102,7 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
                         SlimefunItems.REINFORCED_PLATE
                 }, DRAGON_SPEC, item(Material.DRAGON_BREATH), item(Material.GLASS_BOTTLE)).register(this);
 
-        new FuelGenerator(groups.generators(),
+        FuelGenerator.standard(groups.generators(),
                 generatorItem(NETHER_STAR_GENERATOR, Material.BLACK_TERRACOTTA,
                         "&dNether Star Generator", NETHER_STAR_SPEC, "Nether Star", "None"),
                 new ItemStack[] {
@@ -169,7 +169,7 @@ public final class UltimateGenerators extends JavaPlugin implements SlimefunAddo
         new FuelRefinery(groups.machines(), dieselRefinery, machineRecipe(Material.BLAST_FURNACE),
                 256, 8, 15, SlimefunItems.OIL_BUCKET, diesel).register(this);
 
-        new FuelGenerator(groups.generators(),
+        FuelGenerator.standard(groups.generators(),
                 generatorItem(DIESEL_GENERATOR, Material.GRAY_TERRACOTTA, "&eDiesel Generator", DIESEL_SPEC,
                         "Diesel Fuel Cell", "Empty Bucket"),
                 new ItemStack[] {
