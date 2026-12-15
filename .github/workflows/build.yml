@@ -271,6 +271,8 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               for key in ("repository", "run_id", "artifact_id", "name", "source"):
                   print(f"{key}={lock['core'][key]}", file=out)
+              provenance = lock["core"].get("provenance")
+              print(f"pull_request={provenance['pull_request'] if provenance else ''}", file=out)
           PY
       - name: Verify reviewed core build provenance
         env:
@@ -280,15 +282,22 @@ jobs:
           CORE_SOURCE: ${{ steps.pins.outputs.source }}
           CORE_ARTIFACT: ${{ steps.pins.outputs.artifact_id }}
           CORE_NAME: ${{ steps.pins.outputs.name }}
+          CORE_PR: ${{ steps.pins.outputs.pull_request }}
         run: |
           set -euo pipefail
           gh api "repos/$CORE_REPO/actions/runs/$CORE_RUN" > current-core-run.json
           gh api "repos/$CORE_REPO/git/commits/$CORE_SOURCE" > current-core-checkout.json
+          if [[ -n "$CORE_PR" ]]; then
+            gh api "repos/$CORE_REPO/pulls/$CORE_PR" > current-core-pr.json
+          else
+            printf '{}\n' > current-core-pr.json
+          fi
           PYTHONPATH=scripts python3 - <<'PY'
           import json
           from candidate_core import LOCK, verify_core_provenance
           verify_core_provenance(json.loads(LOCK.read_text()), json.load(open("current-core-run.json")),
-                                 json.load(open("current-core-checkout.json")))
+                                 json.load(open("current-core-checkout.json")),
+                                 json.load(open("current-core-pr.json")))
           PY
           gh api "repos/$CORE_REPO/actions/runs/$CORE_RUN/artifacts" > current-core-artifacts.json
           jq -e --argjson id "$CORE_ARTIFACT" --arg name "$CORE_NAME" '.artifacts | any(.id == $id and .name == $name and .expired == false)' current-core-artifacts.json
@@ -332,6 +341,7 @@ jobs:
             compatibility/candidate-core-lock.json
             current-core-run.json
             current-core-checkout.json
+            current-core-pr.json
             current-core-artifacts.json
             build/current-candidate-smoke/*.console.log
             build/current-candidate-smoke/storage-*.json

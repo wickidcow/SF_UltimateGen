@@ -105,6 +105,13 @@ class CurrentCandidateInputsTest(unittest.TestCase):
         checkout = {"sha": core["source"], "tree": {"sha": provenance["tree"]},
                     "parents": [{"sha": provenance["base_source"]},
                                 {"sha": provenance["head_source"]}]}
+        reviewed_pr = {"number": provenance["pull_request"], "state": "closed", "merged": True,
+                       "head": {"ref": provenance["branch"],
+                                "repo": {"id": provenance["repository_id"]}},
+                       "base": {"ref": "master",
+                                "repo": {"id": provenance["repository_id"]}}}
+        # GitHub can clear the association on the immutable run after merge.
+        run["pull_requests"] = []
         artifacts = {"artifacts": [{"id": core["artifact_id"], "name": core["name"],
                                    "expired": False, "digest": "sha256:" + core["sha256"]}]}
 
@@ -121,6 +128,7 @@ class CurrentCandidateInputsTest(unittest.TestCase):
             for name, value in (("compatibility/candidate-core-lock.json", self.lock),
                                 ("current-core-run.json", run),
                                 ("current-core-checkout.json", checkout),
+                                ("current-core-pr.json", reviewed_pr),
                                 ("current-core-artifacts.json", artifacts)):
                 (directory / name).write_text(json.dumps(value))
             receipt = {"server_build": details["build"], "server_sha256": details["sha256"]}

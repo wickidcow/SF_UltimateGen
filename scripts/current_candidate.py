@@ -72,7 +72,8 @@ def verify_matrix(current, root):
         require(provenance["core"] == core and provenance["lanes"] == current["lanes"],
                 lane + ": reviewed core/server pin changed")
         verify_core_provenance(provenance, json.loads((directory / "current-core-run.json").read_text()),
-                               json.loads((directory / "current-core-checkout.json").read_text()))
+                               json.loads((directory / "current-core-checkout.json").read_text()),
+                               json.loads((directory / "current-core-pr.json").read_text()))
         artifacts = json.loads((directory / "current-core-artifacts.json").read_text())["artifacts"]
         matches = [artifact for artifact in artifacts if artifact.get("id") == core["artifact_id"]]
         require(len(matches) == 1 and matches[0].get("name") == core["name"]

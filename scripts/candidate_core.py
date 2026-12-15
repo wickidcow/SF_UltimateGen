@@ -68,7 +68,7 @@ def validate_lock(lock):
                 "Invalid reviewed server pin: " + name)
 
 
-def verify_core_provenance(lock, run, checkout=None):
+def verify_core_provenance(lock, run, checkout=None, pull_request=None):
     """Verify the actual checkout, not merely the PR head reported by the Actions API."""
     validate_lock(lock)
     core = lock["core"]
@@ -84,15 +84,32 @@ def verify_core_provenance(lock, run, checkout=None):
             and run.get("head_sha") == provenance["head_source"]
             and run.get("repository", {}).get("id") == repo_id
             and run.get("head_repository", {}).get("id") == repo_id, "Unexpected PR build provenance")
-    # The nested pull_requests association reflects the live PR, whose head and
-    # base can advance after the historical run. The immutable run head and
-    # exact merge checkout parents below establish the historical revisions.
-    require(any(pr.get("number") == provenance["pull_request"]
-                and pr.get("base", {}).get("ref") == "master"
-                and pr.get("head", {}).get("ref") == provenance["branch"]
-                and pr.get("head", {}).get("repo", {}).get("id") == repo_id
-                and pr.get("base", {}).get("repo", {}).get("id") == repo_id
-                for pr in run.get("pull_requests", [])), "PR identity mismatch")
+    # GitHub may clear a historical run's pull_requests association after the
+    # PR merges. Read the PR independently and verify its identity as well as
+    # the immutable run head, merge checkout parents and exact core artifact.
+    # The PR's live head SHA is mutable and is never used as build identity.
+    require(isinstance(pull_request, dict)
+            and pull_request.get("number") == provenance["pull_request"]
+            and pull_request.get("base", {}).get("ref") == "master"
+            and pull_request.get("head", {}).get("ref") == provenance["branch"]
+            and pull_request.get("head", {}).get("repo", {}).get("id") == repo_id
+            and pull_request.get("base", {}).get("repo", {}).get("id") == repo_id,
+            "Reviewed PR identity mismatch")
+    associations = run.get("pull_requests")
+    require(isinstance(associations, list), "Missing run PR association field")
+    if associations:
+        require(any(pr.get("number") == provenance["pull_request"]
+                    and pr.get("base", {}).get("ref") == "master"
+                    and pr.get("head", {}).get("ref") == provenance["branch"]
+                    and pr.get("head", {}).get("repo", {}).get("id") == repo_id
+                    and pr.get("base", {}).get("repo", {}).get("id") == repo_id
+                    for pr in associations), "Run PR identity mismatch")
+    else:
+        # Without a recorded association, require an independently verified
+        # merged PR. An open, rejected or merely closed PR cannot substitute.
+        require(pull_request.get("state") == "closed"
+                and pull_request.get("merged") is True,
+                "Historical run lost PR association without a verified merge")
     require(isinstance(checkout, dict) and checkout.get("sha") == core["source"]
             and checkout.get("tree", {}).get("sha") == provenance["tree"]
             and [p.get("sha") for p in checkout.get("parents", [])]

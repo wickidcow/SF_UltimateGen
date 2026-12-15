@@ -65,30 +65,46 @@ class CandidateLockTest(unittest.TestCase):
         checkout = {"sha": core["source"], "tree": {"sha": provenance["tree"]},
                     "parents": [{"sha": provenance["base_source"]},
                                 {"sha": provenance["head_source"]}]}
-        verify_core_provenance(lock, run, checkout)
+        pr = {"number": provenance["pull_request"], "state": "open", "merged": False,
+              "head": {"ref": provenance["branch"], "repo": {"id": provenance["repository_id"]}},
+              "base": {"ref": "master", "repo": {"id": provenance["repository_id"]}}}
+        verify_core_provenance(lock, run, checkout, pr)
         # GitHub refreshes the nested PR association after subsequent pushes.
         advanced = copy.deepcopy(run)
         advanced["pull_requests"][0]["head"]["sha"] = "e" * 40
         advanced["pull_requests"][0]["base"]["sha"] = "f" * 40
-        verify_core_provenance(lock, advanced, checkout)
+        verify_core_provenance(lock, advanced, checkout, pr)
+        # The historical association may disappear after a verified merge.
+        merged = dict(pr, state="closed", merged=True)
+        cleared = dict(run, pull_requests=[])
+        verify_core_provenance(lock, cleared, checkout, merged)
+        for invalid in (dict(pr, state="closed", merged=False),
+                        dict(pr, number=provenance["pull_request"] + 1),
+                        dict(pr, head={"ref": "other", "repo": {"id": provenance["repository_id"]}}),
+                        dict(pr, head={"ref": provenance["branch"], "repo": {"id": 1}})):
+            with self.assertRaises(RuntimeError):
+                verify_core_provenance(lock, cleared, checkout, invalid)
+        with self.assertRaises(RuntimeError):
+            verify_core_provenance(lock, run, checkout)
         # A changed historical run head or checkout still fails below.
         for key, value in (("event", "push"), ("head_sha", core["source"]),
-                           ("conclusion", "failure"), ("pull_requests", []),
-                           ("head_repository", {"id": 1})):
+                           ("conclusion", "failure"), ("head_repository", {"id": 1})):
             with self.subTest(key=key):
                 wrong = dict(run, **{key: value})
                 with self.assertRaises(RuntimeError):
-                    verify_core_provenance(lock, wrong, checkout)
+                    verify_core_provenance(lock, wrong, checkout, pr)
         wrong_repo = copy.deepcopy(run)
         wrong_repo["pull_requests"][0]["head"]["repo"]["id"] = 1
         with self.assertRaises(RuntimeError):
-            verify_core_provenance(lock, wrong_repo, checkout)
+            verify_core_provenance(lock, wrong_repo, checkout, pr)
+        with self.assertRaises(RuntimeError):
+            verify_core_provenance(lock, dict(run, pull_requests=[{"number": 999}]), checkout, merged)
         for key, value in (("sha", provenance["head_source"]), ("tree", {"sha": "0" * 40}),
                            ("parents", list(reversed(checkout["parents"])))):
             with self.subTest(key=key):
                 wrong = dict(checkout, **{key: value})
                 with self.assertRaises(RuntimeError):
-                    verify_core_provenance(lock, run, wrong)
+                    verify_core_provenance(lock, run, wrong, pr)
 
     def test_master_build_provenance_still_requires_exact_push(self):
         lock = json.loads(LOCK.read_text())
