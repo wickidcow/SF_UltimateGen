@@ -12,7 +12,24 @@ import uuid
 from storage_audit import decode_data, digest, require
 
 
-def verify_payload(data, lineage, key, machine, y, charge, total, progress, rate):
+# Y, item suffix, ticks, first stop, J/tick, pending return
+CASES = (
+    (190, "DRAGON_BREATH_GENERATOR", 40, 13, 18, True),
+    (210, "ENLARGED_LAVA_GENERATOR", 80, 26, 10, True),
+    (230, "DRAGON_BREATH_GENERATOR", 40, 40, 18, True),
+    (250, "ENLARGED_LAVA_GENERATOR", 80, 80, 10, True),
+    (180, "BIOFUEL_GENERATOR", 80, 37, 12, False),
+    (200, "DIESEL_GENERATOR", 90, 43, 24, True),
+    (220, "NETHER_STAR_GENERATOR", 240, 120, 64, False),
+    (240, "ENLARGED_COAL_GENERATOR", 16, 7, 8, False),
+    (260, "ENLARGED_BIO_REACTOR", 4, 2, 4, False),
+    (280, "ENLARGED_COMBUSTION_REACTOR", 60, 21, 12, True),
+    (300, "DRAGON_BREATH_GENERATOR", 40, 2, 18, True),
+    (310, "ENLARGED_COMBUSTION_REACTOR", 180, 90, 12, True),
+)
+
+
+def verify_payload(data, lineage, key, machine, y, charge, total, progress, rate, product):
     encoded = base64.b64decode(data["live-fuel-checkpoint"], validate=True)
     body, digest_bytes = encoded[:-32], encoded[-32:]
     require(hashlib.sha256(body).digest() == digest_bytes, "Bad payload digest")
@@ -28,9 +45,9 @@ def verify_payload(data, lineage, key, machine, y, charge, total, progress, rate
     require(struct.unpack_from(">qiii", body, pos + 32) == (charge, total, progress, rate),
             "Mismatched buffer, duration, progress or rate")
     pos += 52
-    for _ in range(2):
+    for present in (True, product):
         length, = struct.unpack_from(">I", body, pos)
-        require(0 < length <= len(body) - pos - 4, "Missing ingredient or pending byproduct")
+        require((length > 0) == present and length <= len(body) - pos - 4, "Unexpected ingredient or return")
         pos += length + 4
     require(pos == len(body), "Trailing fuel data")
     return dict(burn=str(operation), owner=generation, digest=digest_bytes.hex())
@@ -51,37 +68,39 @@ def read_rows(con, phase, lineage):
         return fields, slots
 
     rows = {}
-    for index, y in enumerate((190, 210, 230, 250)):
-        lava = index % 2 == 1
-        blocked = index >= 2
-        machine = "SFUG_ENLARGED_LAVA_GENERATOR" if lava else "SFUG_DRAGON_BREATH_GENERATOR"
+    for y, suffix, total, paid, rate, product in CASES:
+        blocked = paid == total
+        machine = "SFUG_" + suffix
         key = f"smoke-world;4105:{y}:4108"
         data, slots = read(key, machine)
         dest, inventory = read(f"smoke-world;4103:{y}:4108", "SFUG_PHI_ELECTRICITY_STORAGE")
         require(not inventory, "Unexpected receiver inventory")
-        total, rate = (80, 10) if lava else (40, 18)
-        progress = (26 if lava else 13) if phase == "first" and not blocked else total
+        progress = paid if phase == "first" else total
         charge = int(data.get("energy-charge", "0"))
         receiver = int(dest["energy-charge"])
-        require(charge == 0 and receiver == 3_000_000_073 + rate * progress, "Incorrect live credit " + key)
-        outputs = {24, 25, 50, 51, 52, 53} if lava else {24, 25}
-        expected = outputs if blocked else set()
-        if phase != "first" and not blocked:
-            require(len(slots) == 2 and (set(slots) - {20}) <= outputs, "Wrong return inventory")
+        initial = 4_294_967_296 + 476 if y == 300 else 3_000_000_073
+        debit = 2048 if y == 300 and phase != "first" else 0
+        require(charge == (512 if y == 300 and phase == "first" else 0), "Unexpected buffer " + key)
+        require(charge + receiver + debit == initial + rate * progress, "Incorrect live credit " + key)
+        outputs = {24, 25, 50, 51, 52, 53} if suffix.startswith("ENLARGED_") else {24, 25}
+        other = {20, 48} if y == 240 else {20}
+        require(other <= set(slots), "Missing adjacent inventory " + key)
+        if phase != "first" and product and not blocked:
+            require(len(slots) == 2 and (set(slots) - other) <= outputs, "Wrong return inventory")
         else:
-            require(set(slots) == expected | {20}, "Changed inventory " + key)
+            require(set(slots) == (outputs if blocked else set()) | other, "Changed inventory " + key)
         fields = {k for k in data if k.startswith("live-fuel-")}
         if phase == "first":
             require(fields == {"live-fuel-owner", "live-fuel-burn", "live-fuel-checkpoint"}, "Missing fuel data")
-            payload = verify_payload(data, lineage, key, machine, y, charge, total, progress, rate)
+            payload = verify_payload(data, lineage, key, machine, y, charge, total, progress, rate, product)
         else:
             require(not fields, "Completed fuel could replay " + key)
             payload = None
         rows[key] = dict(machine=machine, receiver=receiver, progress=progress, buffer=charge, joules=rate*progress,
-                         slots={str(k): v for k, v in slots.items()}, payload=payload, blocked=blocked)
+                         slots={str(k): v for k, v in slots.items()}, payload=payload, blocked=blocked, debit=debit)
     if phase == "first":
         for field in ("owner", "burn"):
-            require(len({row["payload"][field] for row in rows.values()}) == 4, "Reused fuel identity")
+            require(len({row["payload"][field] for row in rows.values()}) == len(CASES), "Reused fuel identity")
     return rows
 
 
@@ -117,7 +136,10 @@ def audit(directory, phase):
             if row["blocked"]:
                 require(sum(row["slots"][k] != v for k, v in before["slots"].items()) == 1,
                         "Expected exactly one freed slot to receive the byproduct")
-            require(row["receiver"] - before["receiver"] == row["joules"] - before["joules"], "Replay")
+            if "48" in before["slots"]:
+                require(row["slots"]["48"] == before["slots"]["48"], "Replacement input changed")
+            net = row["receiver"] + row["buffer"] + row["debit"] - before["receiver"] - before["buffer"]
+            require(net == row["joules"] - before["joules"], "Replay")
         if phase == "final":
             require(rows == json.loads((directory / "controller-restart.json").read_text())["rows"],
                     "Completed burn changed on later boots")

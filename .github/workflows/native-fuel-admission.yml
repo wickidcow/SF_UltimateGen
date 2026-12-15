@@ -1,4 +1,4 @@
-name: Live EnergyNet and automatic fuel restart
+name: Live EnergyNet across eight fixed-rate generators
 
 on:
   push:

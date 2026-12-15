@@ -472,6 +472,8 @@ def main(argv=None, *, core_candidate=None, reviewed_paper=None, checkpoint_audi
     (directory / "server.properties").write_text(
         "server-ip=127.0.0.1\nserver-port=25565\nonline-mode=false\n"
         "level-name=smoke-world\nlevel-type=minecraft:flat\ngenerate-structures=false\n"
+        'generator-settings={"biome":"minecraft:plains","layers":[{"block":"minecraft:bedrock","height":1},'
+        '{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}]}\n'
         "max-players=1\nspawn-protection=0\nview-distance=2\nsimulation-distance=2\n"
         "pause-when-empty-seconds=-1\nenable-query=false\nenable-rcon=false\n", encoding="utf-8")
     downloader = {"paper": download_paper, "purpur": download_purpur, "folia": download_folia, "leaf": download_leaf}[args.software]

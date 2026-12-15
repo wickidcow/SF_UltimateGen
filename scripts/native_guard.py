@@ -40,15 +40,19 @@ def main(lane):
     assert receipt["completed"] and receipt["server_sha256"] == pin["sha256"]
     assert receipt["addon_sha256"] == lock["addon_sha256"]
     restart = (work / "restart.console.log").read_text(errors="replace")
-    for phase, console, amounts in (("first", log, (13, 26, 40, 80)), ("restart", restart, (40, 80, 40, 80))):
-        assert console.count(f"SFUG_LIVE_PASS {phase} cases=4") == 1
+    for phase, console in (("first", log), ("restart", restart)):
+        assert console.count(f"SFUG_LIVE_PASS {phase} cases=12") == 1
         assert "Holding native fuel" not in console and "Cannot checkpoint fuel" not in console
-        for y, progress, rate in zip((190, 210, 230, 250), amounts, (18, 10, 18, 10)):
-            assert console.count(f"SFUG_LIVE_CASE y={y} ticks={progress} joules={progress*rate}") == 1
+        for y, _, total, paid, rate, _ in controller_audit.CASES:
+            progress = paid if phase == "first" else total
+            debit = 2048 if y == 300 and phase == "restart" else 0
+            line = f"SFUG_LIVE_CASE y={y} ticks={progress} joules={progress*rate} withdrawn={debit}"
+            assert console.count(line) == 1, line
     for phase in ("first", "restart", "final"):
         assert receipt[f"controller_{phase}_sha256"] == paper_smoke.digest(work / f"controller-{phase}.json")
     proof = dict(scope="Scheduled EnergyNet, automatic clean stop and remaining native ticks",
-                 resumed_joules=[486, 540, 0, 0], returned_containers=4,
+                 resumed_joules=[(total-paid)*rate for y, _, total, paid, rate, _ in controller_audit.CASES],
+                 returned_containers=8, withdrawal=2048,
                  core=lock["core"], source=source, lane=lane, addon=receipt["addon_sha256"],
                  restart_log=receipt["restart_log_sha256"], audits={
                      p: receipt[f"controller_{p}_sha256"] for p in ("first", "restart", "final")})

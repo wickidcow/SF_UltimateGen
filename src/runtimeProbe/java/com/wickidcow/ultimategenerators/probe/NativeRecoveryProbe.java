@@ -6,6 +6,7 @@ import com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.core.attributes.EnergyNetComponent;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
+import io.github.thebusybiscuit.slimefun4.implementation.SlimefunItems;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -25,15 +26,44 @@ final class NativeRecoveryProbe {
     private static final String REGULATOR = "ENERGY_REGULATOR";
     private static final String PHI = "SFUG_PHI_ELECTRICITY_STORAGE";
     private static final long START = 3_000_000_073L;
-    private static final List<Case> CASES = List.of(new Case(190, false, false), new Case(210, true, false),
-            new Case(230, false, true), new Case(250, true, true));
+    private static final long PHI_CAPACITY = 4_294_967_296L;
+    private static final long WITHDRAWAL = 2_048L;
+    private static final List<Case> CASES = List.of(
+            new Case(190, "DRAGON_BREATH_GENERATOR", 40, 13, 18, Material.GLASS_BOTTLE),
+            new Case(210, "ENLARGED_LAVA_GENERATOR", 80, 26, 10, Material.BUCKET),
+            new Case(230, "DRAGON_BREATH_GENERATOR", 40, 40, 18, Material.GLASS_BOTTLE),
+            new Case(250, "ENLARGED_LAVA_GENERATOR", 80, 80, 10, Material.BUCKET),
+            new Case(180, "BIOFUEL_GENERATOR", 80, 37, 12, null),
+            new Case(200, "DIESEL_GENERATOR", 90, 43, 24, Material.BUCKET),
+            new Case(220, "NETHER_STAR_GENERATOR", 240, 120, 64, null),
+            new Case(240, "ENLARGED_COAL_GENERATOR", 16, 7, 8, null),
+            new Case(260, "ENLARGED_BIO_REACTOR", 4, 2, 4, null),
+            new Case(280, "ENLARGED_COMBUSTION_REACTOR", 60, 21, 12, Material.BUCKET),
+            new Case(300, "DRAGON_BREATH_GENERATOR", 40, 2, 18, Material.GLASS_BOTTLE),
+            new Case(310, "ENLARGED_COMBUSTION_REACTOR", 180, 90, 12, Material.BUCKET));
 
-    private record Case(int y, boolean lava, boolean blocked) {
-        String id() { return lava ? "SFUG_ENLARGED_LAVA_GENERATOR" : "SFUG_DRAGON_BREATH_GENERATOR"; }
-        int total() { return lava ? 80 : 40; }
-        int paid() { return blocked ? total() : lava ? 26 : 13; }
-        int rate() { return lava ? 10 : 18; }
-        int input() { return lava ? 48 : 19; }
+    private record Case(int y, String name, int total, int paid, int rate, Material product) {
+        String id() { return "SFUG_" + name; }
+        int input() { return name.startsWith("ENLARGED_") ? 48 : 19; }
+        boolean blocked() { return total == paid; }
+        boolean pressure() { return y == 300; }
+        boolean replaced() { return y == 240; }
+
+        ItemStack fuel() {
+            return switch (y) {
+                case 190, 230, 300 -> new ItemStack(Material.DRAGON_BREATH);
+                case 210, 250 -> new ItemStack(Material.LAVA_BUCKET);
+                case 180 -> Objects.requireNonNull(SlimefunItem.getById("SFUG_BIOFUEL_PELLET")).getItem().clone();
+                case 200 -> Objects.requireNonNull(SlimefunItem.getById("SFUG_DIESEL_FUEL_CELL")).getItem().clone();
+                case 220 -> new ItemStack(Material.NETHER_STAR);
+                case 240 -> new ItemStack(Material.COAL);
+                case 260 -> new ItemStack(Material.ROTTEN_FLESH);
+                case 280 -> SlimefunItems.OIL_BUCKET.clone();
+                case 310 -> SlimefunItems.FUEL_BUCKET.clone();
+                default -> throw new IllegalStateException("Unexpected fixture " + y);
+            };
+        }
+
         Location at(World world, int offset) { return new Location(world, 4104 + offset, y, 4108); }
     }
 
@@ -78,6 +108,8 @@ final class NativeRecoveryProbe {
         int last;
         int wait;
         boolean freed;
+        boolean replaced;
+        long withdrawn;
         boolean done;
 
         Observation(World world, Case test, boolean restarting) {
@@ -97,20 +129,28 @@ final class NativeRecoveryProbe {
             if (restarting) {
                 last = test.paid();
                 require(owner.getData("live-fuel-checkpoint") != null, "Missing automatic checkpoint");
-                require(menu.getItemInSlot(test.input()) == null, "Fuel reappeared at restart");
+                replaced = test.replaced();
+                checkInput();
             } else {
-                phi.setCharge(receiver, START - 73L, (ASlimefunDataContainer) storage);
-                generator.setCharge(source, 73L, (ASlimefunDataContainer) owner);
-                menu.replaceExistingItem(test.input(), new ItemStack(test.lava ? Material.LAVA_BUCKET : Material.DRAGON_BREATH));
+                phi.setCharge(receiver, test.pressure() ? PHI_CAPACITY : START - 73L, (ASlimefunDataContainer) storage);
+                generator.setCharge(source, test.pressure() ? 476L : 73L, (ASlimefunDataContainer) owner);
+                menu.replaceExistingItem(test.input(), test.fuel());
                 menu.replaceExistingItem(20, new ItemStack(Material.AMETHYST_SHARD, 3));
             }
             checkBalance();
         }
 
+        void checkInput() {
+            ItemStack input = menu.getItemInSlot(spec.input());
+            require(replaced ? new ItemStack(Material.DIAMOND, 5).equals(input) : input == null,
+                    "Consumed fuel or replacement item changed " + source);
+        }
+
         void checkBalance() {
             long dest = phi.getChargeLong(receiver, (ASlimefunDataContainer) storage);
             long buffer = generator.getChargeLong(source, (ASlimefunDataContainer) owner);
-            require(dest > Integer.MAX_VALUE && dest + buffer == START + (long) last * spec.rate(),
+            long initial = spec.pressure() ? PHI_CAPACITY + 476L : START;
+            require(dest > Integer.MAX_VALUE && dest + buffer + withdrawn == initial + (long) last * spec.rate(),
                     "Energy mismatch at " + source + " progress=" + last + " phi=" + dest + " generator=" + buffer);
         }
 
@@ -119,19 +159,33 @@ final class NativeRecoveryProbe {
             require(new ItemStack(Material.AMETHYST_SHARD, 3).equals(menu.getItemInSlot(20)), "Adjacent item changed");
             if (!restarting) require(owner.getData("live-fuel-checkpoint") == null, "Per-tick checkpoint write");
             if (op != null) {
-                require(menu.getItemInSlot(spec.input()) == null, "Fuel not consumed exactly once");
+                checkInput();
+                if (spec.replaced() && !replaced) {
+                    menu.replaceExistingItem(spec.input(), new ItemStack(Material.DIAMOND, 5));
+                    replaced = true;
+                }
+                if (spec.pressure() && restarting && withdrawn == 0) {
+                    require(op.getProgress() == 2 && generator.getChargeLong(source, (ASlimefunDataContainer) owner) == 512L,
+                            "Full restored generator advanced without room");
+                    if (++wait >= 40) {
+                        // Simulate an external energy consumer. The next real regulator pass must refill the gap.
+                        phi.removeCharge(receiver, WITHDRAWAL, (ASlimefunDataContainer) storage);
+                        withdrawn = WITHDRAWAL;
+                        wait = 0;
+                    }
+                }
                 require(op.getTotalTicks() == spec.total() && op.getProgress() >= last && op.getProgress() <= last + 1,
                         "Lost or replayed progress at " + source + " old=" + last + " current=" + op.getProgress());
                 last = op.getProgress();
-                if (!restarting && spec.blocked && !freed) {
+                if (!restarting && spec.blocked() && !freed) {
                     for (int slot : outputs) menu.replaceExistingItem(slot, new ItemStack(Material.STONE, 64));
                     freed = true;
                 }
-                if (!restarting && !done && last == spec.paid() && (!spec.blocked || ++wait >= 40)) {
+                if (!restarting && !done && last == spec.paid() && (!(spec.blocked() || spec.pressure()) || ++wait >= 40)) {
                     require(Slimefun.getTickerTask().pauseMachineTicker(regulator), "Could not pause regulator");
                     done = true;
                 }
-                if (restarting && spec.blocked && !freed && ++wait >= 40) {
+                if (restarting && spec.blocked() && !freed && ++wait >= 40) {
                     require(op.isFinished(), "Blocked completion lost");
                     for (int slot : outputs) require(new ItemStack(Material.STONE, 64).equals(menu.getItemInSlot(slot)),
                             "Output overwritten");
@@ -139,17 +193,18 @@ final class NativeRecoveryProbe {
                     freed = true;
                     wait = 0;
                 }
-            } else if (restarting && last == spec.total() && (!spec.blocked || freed)) {
-                require(menu.getItemInSlot(spec.input()) == null, "Returned consumed input");
-                var expected = new ItemStack(spec.lava ? Material.BUCKET : Material.GLASS_BOTTLE);
+            } else if (restarting && last == spec.total() && (!spec.blocked() || freed)) {
+                checkInput();
+                var expected = spec.product == null ? null : new ItemStack(spec.product);
                 int returns = 0;
                 for (int slot : outputs) {
                     var value = menu.getItemInSlot(slot);
-                    if (expected.equals(value)) returns++;
-                    else require(spec.blocked ? new ItemStack(Material.STONE, 64).equals(value) : value == null,
+                    if (expected != null && expected.equals(value)) returns++;
+                    else require(spec.blocked() ? new ItemStack(Material.STONE, 64).equals(value) : value == null,
                             "Unexpected output " + value);
                 }
-                require(returns == 1, "Missing or duplicate byproduct");
+                require(returns == (expected == null ? 0 : 1), "Missing or duplicate byproduct");
+                require(withdrawn == (spec.pressure() ? WITHDRAWAL : 0L), "Unexpected consumer demand");
                 if (++wait >= 40) done = true;
             } else if (!restarting && last != 0) {
                 throw new IllegalStateException("Operation vanished before pause at " + source);
@@ -180,8 +235,9 @@ final class NativeRecoveryProbe {
                             cancel();
                             ticker.pauseItemTicker(REGULATOR);
                             for (var test : tests) plugin.getLogger().info("SFUG_LIVE_CASE y=" + test.spec.y
-                                    + " ticks=" + test.last + " joules=" + (test.last * test.spec.rate()));
-                            plugin.getLogger().info("SFUG_LIVE_PASS " + (restart ? "restart" : "first") + " cases=4");
+                                    + " ticks=" + test.last + " joules=" + (test.last * test.spec.rate())
+                                    + " withdrawn=" + test.withdrawn);
+                            plugin.getLogger().info("SFUG_LIVE_PASS " + (restart ? "restart" : "first") + " cases=" + tests.size());
                             pass.run();
                         }
                     } catch (Throwable failure) {
