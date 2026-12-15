@@ -11,17 +11,36 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 
-/** Small fuel-burning generator; no coolant, entity queries or additional scheduling. */
-final class ReactionGenerator extends AGenerator {
+/** Native three-fuel generator with the same guarded fallback used by ordinary machines. */
+class ReactionGenerator extends AGenerator {
+    static AGenerator create(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe) {
+        return GeneratorGuard.NATIVE_ADMISSION
+                ? new ReactionGenerator(group, item, recipe)
+                : new LegacyFallback(group, item, recipe);
+    }
+
+    private static final class LegacyFallback extends ReactionGenerator {
+        private LegacyFallback(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe) {
+            super(group, item, recipe);
+        }
+
+        @Override
+        public int getGeneratedOutput(Location location, ASlimefunDataContainer data) {
+            return GeneratorGuard.allows(this, location, data)
+                    ? super.getGeneratedOutput(location, data) : 0;
+        }
+    }
+
     ReactionGenerator(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe) {
         super(group, item, RecipeType.ENHANCED_CRAFTING_TABLE, recipe);
         setCapacity(ReactorBalance.REACTION_CAPACITY);
         setEnergyProduction(ReactorBalance.REACTION_OUTPUT);
     }
 
-    @Override
-    public int getGeneratedOutput(Location location, ASlimefunDataContainer data) {
-        return GeneratorGuard.allows(this, location, data) ? super.getGeneratedOutput(location, data) : 0;
+    // Deliberately no @Override: published Legacy 4.1.83 lacks this protected hook.
+    // On newer cores, native EnergyNet owns fuel progress, payment and recovery.
+    protected boolean permitsNativeFuelTick(Location location, ASlimefunDataContainer data) {
+        return GeneratorGuard.allows(this, location, data);
     }
 
     @Override

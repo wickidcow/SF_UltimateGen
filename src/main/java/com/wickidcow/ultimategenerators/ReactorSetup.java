@@ -33,7 +33,7 @@ final class ReactorSetup {
                 "&7Nominal generation: &e" + (2L * ReactorBalance.REACTION_OUTPUT) + " J/s",
                 "&7Fuel: Tiny Uranium, Small Uranium or Uranium",
                 "&7No coolant required");
-        new ReactionGenerator(groups.generators(), reaction, new ItemStack[] {
+        ReactionGenerator.create(groups.generators(), reaction, new ItemStack[] {
                 SlimefunItems.LEAD_INGOT, SlimefunItems.ELECTRIC_MOTOR, SlimefunItems.LEAD_INGOT,
                 SlimefunItems.HEATING_COIL, SlimefunItems.HARDENED_GLASS, SlimefunItems.HEATING_COIL,
                 SlimefunItems.BASIC_CIRCUIT_BOARD, SlimefunItems.MEDIUM_CAPACITOR, SlimefunItems.BASIC_CIRCUIT_BOARD
