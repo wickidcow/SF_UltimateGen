@@ -395,11 +395,12 @@ def boot_once(directory, label, software, permit_leaf_bootstrap, *, core_version
                     break
                 if process.poll() is not None or time.monotonic() >= probe_deadline:
                     raise RuntimeError(f"{label}: native gameplay result missing")
-                time.sleep(1)
+                # Kill within the observed regulator interval, before another debit can start.
+                time.sleep(0.025 if label == "crash-cut" else 1)
             if label == "crash-cut":
                 if directory.name != "guard-interruption" or software != "paper":
                     raise RuntimeError("Interruption is restricted to the disposable Paper clone")
-                if "SFUG_CRASH crash-cut dragon=90 bottles=1 lava=0 bio=0" not in content:
+                if "SFUG_CRASH crash-cut dragon=90 bottles=1 lava=0 bio=0 star=384" not in content:
                     raise RuntimeError("Unexpected interruption boundary")
                 process.kill()
                 if process.wait(timeout=30) != -9:

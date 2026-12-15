@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import json
+import re
 import shutil
 import sqlite3
 import tempfile
@@ -45,7 +46,7 @@ def read_db(root, cut_epoch=None):
                 sql = "SELECT data_key,data_val FROM block_data WHERE loc=?"
                 return {k: base64.b64decode(v, validate=True) for k, v in con.execute(sql, (key,))}
             rows = {}
-            for y in (190, 220, 230, 210, 250, 260):
+            for y in (190, 220, 230, 210, 250, 260, 310):
                 data = fields(4105, y)
                 payload = data.get("live-fuel-checkpoint")
                 slots = {str(k): hashlib.sha256(v).hexdigest() for k, v in con.execute(
@@ -53,9 +54,12 @@ def read_db(root, cut_epoch=None):
                 rows[y] = dict(key=hashlib.sha256(payload).hexdigest() if payload else None,
                                joules=int(fields(4103, y)["energy-charge"]) + int(data.get("energy-charge", b"0")),
                                slots=slots)
-                if cut_epoch and y in (190, 220):
-                    item, ticks, paid, rate, product = (("DRAGON_BREATH_GENERATOR", 40, 18, 18, True)
-                            if y == 190 else ("NETHER_STAR_GENERATOR", 240, 125, 64, False))
+                if cut_epoch and y in (190, 220, 310):
+                    item, ticks, paid, rate, product = {
+                        190: ("DRAGON_BREATH_GENERATOR", 40, 18, 18, True),
+                        220: ("NETHER_STAR_GENERATOR", 240, 126, 64, False),
+                        310: ("ENLARGED_COMBUSTION_REACTOR", 180, 96, 12, True),
+                    }[y]
                     controller_audit.verify_payload(
                         {k: v.decode() for k, v in data.items() if k.startswith("live-fuel-")}, cut_epoch,
                         str(y), "SFUG_" + item, y, 0, ticks, paid, rate, product)
@@ -75,9 +79,9 @@ def run(directory, version, boot, digest):
     check(all(r["key"] in proofs for r in initial.values()), "Missing initial standby proof")
     epoch = (root / ".fuel-lineage").read_text()
     evidence = dict(initial=initial, logs={}, epochs=[epoch], initial_proofs=len(proofs))
-    for phase, payment in (("crash-cut", "dragon=90 bottles=1 lava=0 bio=0"),
-                           ("crash-recover", "dragon=396 bottles=1 lava=540 bio=0"),
-                           ("crash-recheck", "dragon=0 bottles=1 lava=0 bio=8")):
+    for phase, payment in (("crash-cut", "dragon=90 bottles=1 lava=0 bio=0 star=384"),
+                           ("crash-recover", "dragon=396 bottles=1 lava=540 bio=0 star=7296"),
+                           ("crash-recheck", "dragon=0 bottles=1 lava=0 bio=8 star=0")):
         log = clone / (phase + ".console.log")
         try:
             boot(clone, phase, "paper", False, core_version=version)
@@ -96,18 +100,26 @@ def run(directory, version, boot, digest):
         evidence["epochs"].append(lineage)
         if phase == "crash-cut":
             check(not marker.exists() and "Disabling Slimefun v" not in text, "Unexpected orderly stop")
-            expected = (proofs - {initial[y]["key"] for y in (190, 220, 230)}) | {rows[190]["key"]}
+            expected = proofs - {initial[y]["key"] for y in (190, 220, 230, 310)}
+            expected.update((rows[190]["key"], rows[220]["key"]))
             check(lineage == epoch and available == expected, "Wrong proof renewal or revocation")
             check(all(rows[y]["key"] != initial[y]["key"] and rows[y]["slots"] == initial[y]["slots"]
-                      for y in (190, 220)), "Quiet checkpoint missing or inventory changed")
+                      for y in (190, 220, 310)), "Quiet checkpoint missing or inventory changed")
             check(rows[230]["key"] == initial[230]["key"], "Stale return test not exercised")
-            check("SFUG_ACTIVE_CUT star=126" in text, "Star did not advance after its quiet period")
-            check(rows[220]["joules"] - initial[220]["joules"] in range(320, 7680, 64), "Invalid star payment")
+            control = re.findall(r"SFUG_ACTIVE_CUT star=126 control=(\d+)", text)
+            check(len(control) == 1 and 99 <= int(control[0]) < 180, "Moving control missing")
+            evidence["control_tick"] = int(control[0])
+            control_delta = rows[310]["joules"] - initial[310]["joules"]
+            check(control_delta in range(72, (int(control[0]) - 90) * 12 + 1, 12), "Invalid control charge")
+            check(rows[220]["joules"] - initial[220]["joules"] == 384, "Missing first star payment")
             check(rows[230]["slots"]["24"] != initial[230]["slots"]["24"], "Bottle was not persisted")
             check(rows[190]["joules"] - initial[190]["joules"] == 90, "Invalid pre-crash energy")
             continue
         check(marker.is_file() and lineage != epoch, "Unclean lineage was not rotated")
-        for y in (220, 230):
+        check("Holding native fuel at smoke-world;4105:220:4108" not in text, "Star failed to restore")
+        check(rows[220]["key"] is None and rows[220]["joules"] == initial[220]["joules"] + 7680
+              and rows[220]["slots"] == initial[220]["slots"], "Lost or duplicated star fuel")
+        for y in (310, 230):
             check(text.count(f"Holding native fuel at smoke-world;4105:{y}:4108") == 1, "Missing hold")
             check(rows[y] == evidence["crash-cut"][y] and rows[y]["key"] not in available, "Claim replay")
         check(rows[190]["key"] is None and rows[190]["joules"] == initial[190]["joules"] + 486
@@ -122,7 +134,7 @@ def run(directory, version, boot, digest):
         else:
             check(evidence["epochs"][-2] == lineage, "Clean stop broke continuity")
             check(rows[260]["key"] is None and rows[260]["joules"] == initial[260]["joules"] + 8, "Idle recovery")
-            for y in (190, 210, 250):
+            for y in (190, 210, 220, 250):
                 check(rows[y] == evidence["crash-recover"][y], "Completed operation changed on second reboot")
     output = directory / "interruption.json"
     output.write_text(json.dumps(evidence, sort_keys=True, indent=2) + "\n")
