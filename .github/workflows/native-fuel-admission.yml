@@ -1,4 +1,4 @@
-name: Native fuel admission diagnostic
+name: Native fuel recovery fixture
 
 on:
   push:
@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: wickidcow/Slimefun-Legacy
-          ref: a286cbcf8e4adaed1624b4cb5b95498b6c388934
+          ref: 5815393acb0e0e617c1c602a6dfd280ac17ab9f5
           persist-credentials: false
       - uses: actions/setup-java@v5
         with:
@@ -30,7 +30,7 @@ jobs:
           set -euo pipefail
           mkdir inputs
           git rev-parse HEAD > inputs/core.commit
-          test "$(cat inputs/core.commit)" = 'a286cbcf8e4adaed1624b4cb5b95498b6c388934'
+          test "$(cat inputs/core.commit)" = '5815393acb0e0e617c1c602a6dfd280ac17ab9f5'
           gradle shadowJar --no-daemon
           ls -l build/libs
           cp build/libs/Slimefun-4.1.84.jar inputs/candidate.jar
@@ -51,6 +51,7 @@ jobs:
           if-no-files-found: error
 
   addon:
+    needs: core
     if: github.repository == 'wickidcow/SF_UltimateGen' && github.ref == 'refs/heads/diag/native-fuel-admission'
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -65,36 +66,28 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.9.2'
-      - name: Test and reproduce one Java 21 pair against published v83
+      - uses: actions/download-artifact@v8
+        with:
+          name: internal-guard-core
+          path: reviewed
+      - name: Reproduce the exact previously tested baseline addon
         run: |
           set -euo pipefail
           mkdir -p inputs .deps
           curl --fail --location --retry 3 --output .deps/Slimefun-Legacy.jar https://github.com/wickidcow/Slimefun-Legacy/releases/download/v4.1.83/Slimefun-Legacy4.1.83.jar
           echo '1be90c31dd69f42c3508e81b5575d38c57cdc12a9aa03923cf4d6774d1dc5f73  .deps/Slimefun-Legacy.jar' | sha256sum -c -
-          cp .deps/Slimefun-Legacy.jar inputs/published.jar
-          gradle clean build runtimeProbeJar --no-daemon -PpaperApiVersion=1.21.11-R0.1-SNAPSHOT
-          cp build/libs/SF_UltimateGenerator3.0.0.jar build/runtime-probe/UltimateGeneratorsRuntimeProbe.jar inputs/
-          python3 - <<'PY'
-          import pathlib, zipfile
-          for path in pathlib.Path("inputs").glob("*.jar"):
-              if path.name == "published.jar":
-                  continue
-              with zipfile.ZipFile(path) as jar:
-                  assert jar.testzip() is None and len(jar.namelist()) == len(set(jar.namelist()))
-                  classes = [key for key in jar.namelist() if key.endswith(".class")]
-                  assert classes and all(int.from_bytes(jar.read(key)[6:8], "big") == 65 for key in classes)
-                  if path.name.startswith("SF_"):
-                      assert all(key.startswith("com/wickidcow/ultimategenerators/") and "/probe/" not in key for key in classes)
-                      assert b"folia-supported:" not in jar.read("plugin.yml")
-          PY
-          gradle clean build runtimeProbeJar --no-daemon --offline --no-build-cache --rerun-tasks -PpaperApiVersion=1.21.11-R0.1-SNAPSHOT
-          cmp inputs/SF_UltimateGenerator3.0.0.jar build/libs/SF_UltimateGenerator3.0.0.jar
-          cmp inputs/UltimateGeneratorsRuntimeProbe.jar build/runtime-probe/UltimateGeneratorsRuntimeProbe.jar
+          gradle clean build --no-daemon -PpaperApiVersion=1.21.11-R0.1-SNAPSHOT
+          cp build/libs/SF_UltimateGenerator3.0.0.jar inputs/
+          echo 'd4e15b360b1ed31c0d482d679a617b99e6b2c87cfe5585593eeca57762cbc5d1  inputs/SF_UltimateGenerator3.0.0.jar' | sha256sum -c -
           mkdir inputs/results
           cp build/test-results/test/TEST-*.xml inputs/results/
+      - name: Build only the diagnostic probe against the candidate API
+        run: |
+          set -euo pipefail
+          (cd reviewed && sha256sum -c core-hashes.txt)
+          gradle runtimeProbeJar --no-daemon -PpaperApiVersion=1.21.11-R0.1-SNAPSHOT -PslimefunJar="$PWD/reviewed/candidate.jar"
+          cp build/runtime-probe/UltimateGeneratorsRuntimeProbe.jar inputs/
           (cd inputs && sha256sum *.jar | tee addon-hashes.txt)
-      - name: Check current stable API without changing the baseline JAR
-        run: gradle clean compileJava compileRuntimeProbe --no-daemon -PpaperApiVersion=26.3.build.273-stable
       - uses: actions/upload-artifact@v7
         with:
           name: internal-guard-addon
@@ -133,7 +126,7 @@ jobs:
         with:
           name: internal-guard-core
           path: inputs
-      - name: Exercise generator guards through all four isolated boots
+      - name: Check explicit restore and settlement across a Paper restart
         run: |
           set -euo pipefail
           (cd inputs && sha256sum -c addon-hashes.txt core-hashes.txt)
@@ -152,3 +145,5 @@ jobs:
             build/guard-paper/storage-*.json
             build/guard-paper/runtime-receipt.json
             build/guard-paper/smoke-result.txt
+            build/guard-paper/fixture-fuel.sqlite
+            build/guard-paper/fuel-proof.json
