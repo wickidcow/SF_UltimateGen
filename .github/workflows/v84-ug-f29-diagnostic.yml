@@ -1,8 +1,8 @@
-name: Exact current UG f29 vs v84 (diagnostic only)
+name: UG f29 active fuel restart vs v84 (diagnostic only)
 
 on:
   push:
-    branches: ['diag/v84-ug-f29-alpha']
+    branches: ['diag/f29-fuel-restart']
   workflow_dispatch:
 
 permissions:
@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   diagnose:
-    if: github.repository == 'wickidcow/SF_UltimateGen' && github.ref == 'refs/heads/diag/v84-ug-f29-alpha'
+    if: github.repository == 'wickidcow/SF_UltimateGen' && github.ref == 'refs/heads/diag/f29-fuel-restart'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -28,8 +28,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - name: Verify unchanged fail-closed diagnostic contracts
-        run: PYTHONPATH=scripts python3 -m unittest scripts.test_v84_ug_f29 -v
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.2'
+      - name: Verify fail-closed diagnostic contracts
+        run: PYTHONPATH=scripts python3 -m unittest scripts.test_v84_ug_f29 scripts.test_active_fuel_witness -v
       - name: Verify both upstream run cohorts and exact assets before downloading
         env:
           GH_TOKEN: ${{ secrets.LEGACY_ACTIONS_READ_TOKEN || github.token }}
@@ -90,41 +93,39 @@ jobs:
           name: current-candidate-matrix.json
           github-token: ${{ github.token }}
           path: inputs/verification/
-      - name: Run one exact-core/native lane without rebuilding or publishing
-        env:
-          LANE: ${{ matrix.lane }}
+      - name: Compile only the independent disposable witness
         run: |
-          set -euo pipefail
-          python3 scripts/v84_ug_f29.py --lane "$LANE" --inputs inputs --work build/f29-v84-diagnostic
-      - name: Retain exact diagnostic receipts
+          gradle fuelWitnessJar --no-daemon -PpaperApiVersion=26.3.build.273-stable -PslimefunJar="$(pwd)/inputs/core/Slimefun-Legacy4.1.84.jar"
+      - name: Observe exact native operation state across a clean restart
+        run: |
+          python3 scripts/active_fuel_witness.py --lane "${{ matrix.lane }}" --inputs inputs --witness build/fuel-witness/UltimateGeneratorsFuelWitness.jar --work build/active-fuel-witness --harness-source "$(git rev-parse HEAD)"
+      - name: Retain diagnostic evidence
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: v84-f29-only-${{ matrix.lane }}
+          name: active-fuel-witness-${{ matrix.lane }}
           path: |
             compatibility/v84-ug-f29-lock.json
             core-run.json
             core-checkout.json
             core-artifacts.json
-            addon-run.json
             addon-jobs.json
+            addon-run.json
             addon-artifacts.json
-            build/f29-v84-diagnostic/*.console.log
-            build/f29-v84-diagnostic/storage-*.json
-            build/f29-v84-diagnostic/runtime-receipt.json
-            build/f29-v84-diagnostic/candidate-verification.json
-            build/f29-v84-diagnostic/smoke-result.txt
+            build/fuel-witness/UltimateGeneratorsFuelWitness.jar
+            build/active-fuel-witness/*.console.log
+            build/active-fuel-witness/storage-*.json
+            build/active-fuel-witness/witness-receipt.json
           if-no-files-found: warn
-          retention-days: 14
-      - name: Retain failure-state database separately
+      - name: Retain disposable state on diagnostic failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: v84-f29-failed-${{ matrix.lane }}
+          name: active-fuel-witness-failed-state-${{ matrix.lane }}
           path: |
-            build/f29-v84-diagnostic/data-storage/Slimefun/**
-            build/f29-v84-diagnostic/smoke-world/**
-            build/f29-v84-diagnostic/storage-*.json
+            build/active-fuel-witness/data-storage/Slimefun/**
+            build/active-fuel-witness/smoke-world/**
+            build/active-fuel-witness/worlds/**
+          retention-days: 14
           include-hidden-files: true
           if-no-files-found: warn
-          retention-days: 14

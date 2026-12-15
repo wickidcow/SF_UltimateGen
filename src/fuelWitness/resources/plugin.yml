@@ -1,0 +1,8 @@
+name: UltimateGeneratorsFuelWitness
+version: '1'
+main: com.wickidcow.ultimategenerators.witness.ActiveFuelRestartWitness
+api-version: '1.21'
+depend: [Slimefun, UltimateGenerators]
+commands:
+  sfugfuelwitness:
+    description: Disposable console-only active fuel restart diagnostic
