@@ -41,6 +41,8 @@ def main(lane):
     assert receipt["addon_sha256"] == lock["addon_sha256"]
     restart = (work / "restart.console.log").read_text(errors="replace")
     assert log.count("SFUG_CHUNK_PASS absent=40 active=") == 1
+    assert log.count("SFUG_CHUNK_RESUME y=120 progress=") == 1
+    assert log.count("SFUG_CHUNK_RESUME y=145 progress=40") == 1
     assert log.count("SFUG_TRACKED_REPLACE listener retired=5") == 1
     assert restart.count("SFUG_TRACKED_REPLACE controller retired=8") == 1
     for phase, console in (("first", log), ("restart", restart)):

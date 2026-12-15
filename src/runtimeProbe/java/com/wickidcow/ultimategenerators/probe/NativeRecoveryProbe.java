@@ -109,7 +109,7 @@ final class NativeRecoveryProbe {
         final AGenerator generator;
         final EnergyNetComponent phi;
         SlimefunBlockData owner;
-        final SlimefunBlockData storage;
+        SlimefunBlockData storage;
         BlockMenu menu;
         final int[] outputs;
         final boolean restarting;
@@ -121,6 +121,8 @@ final class NativeRecoveryProbe {
         boolean done;
         int retiredTicks;
         boolean reloaded;
+        boolean awaitingAttach;
+        String unloadedPayload;
 
         Observation(World world, Case test, boolean restarting) {
             this.restarting = restarting;
@@ -199,8 +201,15 @@ final class NativeRecoveryProbe {
         void sample() {
             var op = generator.getMachineProcessor().getOperation(source);
             require(new ItemStack(Material.AMETHYST_SHARD, 3).equals(menu.getItemInSlot(20)), "Adjacent item changed");
-            if (!restarting) require(owner.getData("live-fuel-checkpoint") == null, "Per-tick checkpoint write");
+            if (!restarting) require(Objects.equals(unloadedPayload, owner.getData("live-fuel-checkpoint")),
+                    "Per-tick checkpoint write");
             if (op != null) {
+                if (awaitingAttach) {
+                    require(!done && op.getProgress() == (spec.blocked() ? last : last + 1),
+                            "Wrong first payment after reload at " + source);
+                    awaitingAttach = false;
+                    Bukkit.getLogger().info("SFUG_CHUNK_RESUME y=" + spec.y + " progress=" + op.getProgress());
+                }
                 checkInput();
                 if (spec.replaced() && !replaced) {
                     menu.replaceExistingItem(spec.input(), new ItemStack(Material.DIAMOND, 5));
@@ -255,7 +264,7 @@ final class NativeRecoveryProbe {
                 require(withdrawn == (spec.pressure() ? WITHDRAWAL : 0L), "Unexpected consumer demand");
                 if (spec.y == 195) require(retiredTicks == 8, "Skipped controller retirement");
                 if (++wait >= 40) done = true;
-            } else if (!restarting && last != 0) {
+            } else if (!restarting && last != 0 && !awaitingAttach) {
                 throw new IllegalStateException("Operation vanished before pause at " + source);
             }
             checkBalance();
@@ -268,6 +277,8 @@ final class NativeRecoveryProbe {
         private final World world;
         private final Observation active;
         private final Observation blocked;
+        private final List<Observation> group;
+        private boolean hydrating;
         private boolean requested;
         private boolean sawUnload;
         private boolean sawLoad;
@@ -280,6 +291,7 @@ final class NativeRecoveryProbe {
         ChunkCycle(RuntimeProbe plugin, World world, List<Observation> tests) {
             this.plugin = plugin;
             this.world = world;
+            group = tests.stream().filter(t -> t.spec.lifecycle()).toList();
             active = tests.stream().filter(t -> t.spec.y == 120).findFirst().orElseThrow();
             blocked = tests.stream().filter(t -> t.spec.y == 145).findFirst().orElseThrow();
             Bukkit.getPluginManager().registerEvents(this, plugin);
@@ -301,6 +313,7 @@ final class NativeRecoveryProbe {
 
         boolean available() {
             if (done || !requested) return true;
+            if (hydrating) return restoreLoadedOwners();
             if (world.isChunkLoaded(768, 768)) {
                 require(absent == 0 && !sawLoad, "Unexpected chunk reload");
                 return true;
@@ -313,16 +326,39 @@ final class NativeRecoveryProbe {
             }
             require(activeOp.getProgress() == before && blockedOp.getProgress() == 40, "Offline tick");
             if (absent < 40) return false;
+            for (var test : group) {
+                require(StorageCacheUtils.getBlock(test.source) == null
+                        && test.generator.getMachineProcessor().getOperation(test.source) == null,
+                        "Expected cache eviction and exact processor detach at " + test.source);
+            }
             var chunk = world.getChunkAt(768, 768);
             require(chunk.addPluginChunkTicket(plugin) && sawLoad, "Reload not observed");
             Slimefun.getDatabaseManager().getBlockDataController().getChunkData(chunk);
-            require(active.generator.getMachineProcessor().getOperation(active.source) == activeOp
-                    && blocked.generator.getMachineProcessor().getOperation(blocked.source) == blockedOp,
-                    "Reload replaced an in-flight operation");
-            for (var test : List.of(active, blocked)) {
-                require(StorageCacheUtils.getBlock(test.source) == test.owner
-                        && StorageCacheUtils.getMenu(test.source) == test.menu, "Lost owner or menu");
+            for (var test : group) Slimefun.getTickerTask().pauseMachineTicker(test.regulator);
+            hydrating = true;
+            return false;
+        }
+
+        private boolean restoreLoadedOwners() {
+            require(world.isChunkLoaded(768, 768), "Lost reloaded chunk");
+            if (!NativeRecoveryProbe.ready(world)) return false;
+            active.last = before;
+            for (var test : group) {
+                var fresh = Objects.requireNonNull(StorageCacheUtils.getBlock(test.source));
+                var dest = Objects.requireNonNull(StorageCacheUtils.getBlock(test.receiver));
+                require(fresh != test.owner && fresh.getBlockMenu() != test.menu && dest != test.storage,
+                        "Expected newly hydrated owner, menu and receiver");
+                test.owner = fresh;
+                test.menu = Objects.requireNonNull(fresh.getBlockMenu());
+                test.storage = dest;
+                test.unloadedPayload = Objects.requireNonNull(fresh.getData("live-fuel-checkpoint"),
+                        "Missing evicted checkpoint at " + test.source);
+                test.checkInput();
+                test.checkBalance();
                 test.reloaded = true;
+                test.awaitingAttach = true;
+                if (!test.done) require(Slimefun.getTickerTask().resumeMachineTicker(test.regulator),
+                        "Failed to resume loaded regulator");
             }
             done = true;
             org.bukkit.event.HandlerList.unregisterAll(this);
