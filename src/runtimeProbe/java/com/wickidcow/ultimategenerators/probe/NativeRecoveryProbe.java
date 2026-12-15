@@ -30,6 +30,9 @@ final class NativeRecoveryProbe {
     private static final long WITHDRAWAL = 2_048L;
     private static final List<Case> CASES = List.of(
             new Case(120, "ENLARGED_LAVA_GENERATOR", 80, 72, 10, Material.BUCKET),
+            // Three-fuel Reaction Generator: stop after five real paid ticks,
+            // then require the remaining seven ticks (56 J) after a clean restart.
+            new Case(130, "REACTION_GENERATOR", 12, 5, 8, null),
             new Case(145, "DRAGON_BREATH_GENERATOR", 40, 40, 18, Material.GLASS_BOTTLE),
             new Case(170, "DRAGON_BREATH_GENERATOR", 40, 9, 18, Material.GLASS_BOTTLE),
             new Case(195, "DRAGON_BREATH_GENERATOR", 40, 7, 18, Material.GLASS_BOTTLE),
@@ -57,6 +60,7 @@ final class NativeRecoveryProbe {
             return switch (y) {
                 case 145, 170, 195, 190, 230, 300 -> new ItemStack(Material.DRAGON_BREATH);
                 case 120, 210, 250 -> new ItemStack(Material.LAVA_BUCKET);
+                case 130 -> SlimefunItems.TINY_URANIUM.clone();
                 case 180 -> Objects.requireNonNull(SlimefunItem.getById("SFUG_BIOFUEL_PELLET")).getItem().clone();
                 case 200 -> Objects.requireNonNull(SlimefunItem.getById("SFUG_DIESEL_FUEL_CELL")).getItem().clone();
                 case 220 -> new ItemStack(Material.NETHER_STAR);

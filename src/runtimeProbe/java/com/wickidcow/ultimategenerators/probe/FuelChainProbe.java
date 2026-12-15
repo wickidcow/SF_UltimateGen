@@ -70,6 +70,8 @@ final class FuelChainProbe {
         burn(bioGenerator, bioGen, BIO_GENERATOR, pellet, 80, 12, null);
         burn(dieselGenerator, dieselGen, DIESEL_GENERATOR, cell, 90, 24, Material.BUCKET);
         SlimefunBlockData reactionData = place(reaction, REACTION);
+        check(((AGenerator) item(REACTION)).getFuelTypes().size() == 3,
+                "Reaction generator must retain exactly three distinct native fuels");
         burn(reaction, reactionData, REACTION, SlimefunItems.TINY_URANIUM.clone(), 12, 8, null);
         burn(reaction, reactionData, REACTION, SlimefunItems.SMALL_URANIUM.clone(), 108, 8, null);
         burn(reaction, reactionData, REACTION, SlimefunItems.URANIUM.clone(), 432, 8, null);

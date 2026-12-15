@@ -1,6 +1,6 @@
 {
   "core": "3ce2544e45d2bbbc6358db73059509e5fe0eff9c",
-  "addon": "0a021b9538cfd1b9c8486fb71a76aa4a2069d06b",
+  "addon": "d0e4bd74ea23e71c0e0612d81b32f13e84059e79",
   "lanes": {
     "paper-1.21.11": {
       "software": "paper",
@@ -25,5 +25,5 @@
       "pin_source": "https://github.com/wickidcow/Slimefun-Legacy/blob/d292651344294a522132d04d666e18ca5acb7d5d/compatibility/paper-26.4-final-build64.json"
     }
   },
-  "addon_sha256": "d4e15b360b1ed31c0d482d679a617b99e6b2c87cfe5585593eeca57762cbc5d1"
+  "addon_sha256": "789fe4f78c8b7d1266e857349f7366cdd6f9bd26745a82232e4ecf8f18575de4"
 }

@@ -15,6 +15,7 @@ from storage_audit import decode_data, digest, require
 # Y, item suffix, ticks, first stop, J/tick, pending return
 CASES = (
     (120, "ENLARGED_LAVA_GENERATOR", 80, 72, 10, True),
+    (130, "REACTION_GENERATOR", 12, 5, 8, False),
     (145, "DRAGON_BREATH_GENERATOR", 40, 40, 18, True),
     (170, "DRAGON_BREATH_GENERATOR", 40, 9, 18, True),
     (195, "DRAGON_BREATH_GENERATOR", 40, 7, 18, True),

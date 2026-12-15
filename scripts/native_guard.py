@@ -34,7 +34,7 @@ def main(lane):
     ], core_candidate=candidate, reviewed_paper=pin if lane == "paper-26.4" else None,
         checkpoint_audit=controller_audit.audit)
     log = (work / "first.console.log").read_text(errors="replace")
-    expected = "SFUG_GUARD_PATH_PASS native=true fixed=8 variable=2"
+    expected = "SFUG_GUARD_PATH_PASS native=true fixed=9 variable=2"
     assert log.count(expected) == 1, expected
     receipt = json.loads((work / "runtime-receipt.json").read_text())
     assert receipt["completed"] and receipt["server_sha256"] == pin["sha256"]
@@ -47,7 +47,7 @@ def main(lane):
     assert log.count("SFUG_TRACKED_REPLACE listener retired=5") == 1
     assert restart.count("SFUG_TRACKED_REPLACE controller retired=8") == 1
     for phase, console in (("first", log), ("restart", restart)):
-        assert console.count(f"SFUG_LIVE_PASS {phase} cases=16") == 1
+        assert console.count(f"SFUG_LIVE_PASS {phase} cases=17") == 1
         assert "Holding native fuel" not in console and "Cannot checkpoint fuel" not in console
         for y, _, total, paid, rate, _ in controller_audit.CASES:
             progress = paid if phase == "first" else total

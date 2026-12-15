@@ -70,7 +70,7 @@ public final class RuntimeProbe extends JavaPlugin {
         }
         var fixed = List.of(DRAGON, "SFUG_BIOFUEL_GENERATOR", "SFUG_DIESEL_GENERATOR",
                 "SFUG_NETHER_STAR_GENERATOR", "SFUG_ENLARGED_COAL_GENERATOR", "SFUG_ENLARGED_BIO_REACTOR",
-                EXPANDED_LAVA, "SFUG_ENLARGED_COMBUSTION_REACTOR");
+                EXPANDED_LAVA, "SFUG_ENLARGED_COMBUSTION_REACTOR", "SFUG_REACTION_GENERATOR");
         for (String id : fixed) {
             Class<?> type = item(id).getClass();
             var dispatch = type.getMethod("getGeneratedOutput", Location.class, ASlimefunDataContainer.class);
@@ -85,7 +85,7 @@ public final class RuntimeProbe extends JavaPlugin {
                     "getGeneratedOutput", Location.class, ASlimefunDataContainer.class);
             check(dispatch.getDeclaringClass() != AGenerator.class, "Bonus logic bypassed: " + id);
         }
-        getLogger().info("SFUG_GUARD_PATH_PASS native=" + nativeAdmission + " fixed=8 variable=2");
+        getLogger().info("SFUG_GUARD_PATH_PASS native=" + nativeAdmission + " fixed=9 variable=2");
     }
 
     @Override
