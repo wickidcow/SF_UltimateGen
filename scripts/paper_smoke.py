@@ -413,7 +413,7 @@ def boot_once(directory, label, software, permit_leaf_bootstrap, *, core_version
     return True
 
 
-def main(argv=None, *, core_candidate=None, reviewed_paper=None):
+def main(argv=None, *, core_candidate=None, reviewed_paper=None, checkpoint_audit=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--minecraft", required=True, choices=("1.21.11", "26.2", "26.3", "26.4"))
     parser.add_argument("--software", choices=("paper", "purpur", "folia", "leaf"), default="paper")
@@ -488,9 +488,13 @@ def main(argv=None, *, core_candidate=None, reviewed_paper=None):
     (directory / "runtime-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     bootstrap_sha = boot(directory, "first", args.software, core_version=core_version)
     receipt["first_storage_sha256"] = audit_stopped_server(directory, "first", args.software)
+    if checkpoint_audit is not None:
+        receipt["controller_first_sha256"] = checkpoint_audit(directory, "first")
     (directory / "runtime-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     boot(directory, "restart", args.software, core_version=core_version)
     receipt["restart_storage_sha256"] = audit_stopped_server(directory, "restart", args.software)
+    if checkpoint_audit is not None:
+        receipt["controller_restart_sha256"] = checkpoint_audit(directory, "restart")
     receipt["leaf_bootstrap_sha256"] = bootstrap_sha
     # Enable only in this isolated fixture, never in the distributed JAR.
     config = plugins / "UltimateGenerators" / "config.yml"
@@ -521,6 +525,8 @@ def main(argv=None, *, core_candidate=None, reviewed_paper=None):
         raise RuntimeError("A verified runtime artifact changed during testing")
     for phase in RUNTIME_PHASES:
         receipt[f"{phase}_log_sha256"] = digest(directory / f"{phase}.console.log")
+    if checkpoint_audit is not None:
+        receipt["controller_final_sha256"] = checkpoint_audit(directory, "final")
     receipt["completed"] = True
     (directory / "runtime-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     scope = ("Two independently owned regions: native fuel, refinery, storage, modular crystal link, "

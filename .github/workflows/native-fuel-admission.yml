@@ -1,4 +1,4 @@
-name: Native fuel recovery fixture
+name: Native fuel controller restart
 
 on:
   push:
@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: wickidcow/Slimefun-Legacy
-          ref: 5815393acb0e0e617c1c602a6dfd280ac17ab9f5
+          ref: 5436810dc9a8b90b53c4aeac9f19c74e57386f0e
           persist-credentials: false
       - uses: actions/setup-java@v5
         with:
@@ -30,7 +30,7 @@ jobs:
           set -euo pipefail
           mkdir inputs
           git rev-parse HEAD > inputs/core.commit
-          test "$(cat inputs/core.commit)" = '5815393acb0e0e617c1c602a6dfd280ac17ab9f5'
+          test "$(cat inputs/core.commit)" = '5436810dc9a8b90b53c4aeac9f19c74e57386f0e'
           gradle shadowJar --no-daemon
           ls -l build/libs
           cp build/libs/Slimefun-4.1.84.jar inputs/candidate.jar
@@ -112,7 +112,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          fetch-depth: 8
+          fetch-depth: 16
           persist-credentials: false
       - uses: actions/setup-java@v5
         with:
@@ -126,7 +126,7 @@ jobs:
         with:
           name: internal-guard-core
           path: inputs
-      - name: Check explicit restore and settlement across a Paper restart
+      - name: Restore through the core controller and verify normal server storage
         run: |
           set -euo pipefail
           (cd inputs && sha256sum -c addon-hashes.txt core-hashes.txt)
@@ -145,5 +145,6 @@ jobs:
             build/guard-paper/storage-*.json
             build/guard-paper/runtime-receipt.json
             build/guard-paper/smoke-result.txt
-            build/guard-paper/fixture-fuel.sqlite
+            build/guard-paper/controller-*.json
+            build/guard-paper/*-fuel.tsv
             build/guard-paper/fuel-proof.json

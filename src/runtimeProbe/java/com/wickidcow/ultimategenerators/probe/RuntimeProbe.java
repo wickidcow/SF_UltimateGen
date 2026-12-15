@@ -135,7 +135,7 @@ public final class RuntimeProbe extends JavaPlugin {
                 verifyDoctor();
                 verifyDoctorRecipeControls();
                 exercise(world);
-                NativeRecoveryProbe.run(world, false);
+                NativeRecoveryProbe.seed(world);
                 verifyEnergyNetwork(networkOrigin(world));
                 FuelChainProbe.run(networkOrigin(world));
                 ExpandedFuelProbe.run(networkOrigin(world));
@@ -492,7 +492,6 @@ public final class RuntimeProbe extends JavaPlugin {
                 Bukkit.getScheduler().runTaskLater(this, () -> verifyRestart(world, attempt + 1), 2L);
                 return;
             }
-            NativeRecoveryProbe.run(world, true);
             check(PHI.equals(storageData.getSfId()) && DRAGON.equals(dragonData.getSfId())
                     && EXTRACTOR.equals(extractorData.getSfId()), "Restart changed registered block identity");
             check(charge((EnergyNetComponent) item(PHI), storage, storageData) == RESTART_CHARGE,
@@ -547,7 +546,7 @@ public final class RuntimeProbe extends JavaPlugin {
             getLogger().info("SFUG_SOLAR_STORAGE restart PASS");
             getLogger().info("SFUG_FUEL_CHAIN restart PASS");
             verifyDoctor();
-            pass("restart");
+            NativeRecoveryProbe.recover(this, world, () -> pass("restart"), failure -> fail("restart", failure));
         } catch (Throwable failure) {
             fail("restart", failure);
         }
