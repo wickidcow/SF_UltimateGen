@@ -1,0 +1,8 @@
+name: UltimateGenerators
+version: '${version}'
+main: com.wickidcow.ultimategenerators.UltimateGenerators
+api-version: '1.21'
+author: wickidcow
+description: Additional energy generators for Slimefun Legacy.
+website: https://github.com/wickidcow/SF_UltimateGen
+depend: [Slimefun]
