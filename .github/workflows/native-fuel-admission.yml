@@ -1,0 +1,154 @@
+name: Native fuel admission diagnostic
+
+on:
+  push:
+    branches: ['diag/native-fuel-admission']
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    if: github.repository == 'wickidcow/SF_UltimateGen' && github.ref == 'refs/heads/diag/native-fuel-admission'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: wickidcow/Slimefun-Legacy
+          ref: a286cbcf8e4adaed1624b4cb5b95498b6c388934
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.2'
+      - name: Build isolated post-v84 core
+        run: |
+          set -euo pipefail
+          mkdir inputs
+          git rev-parse HEAD > inputs/core.commit
+          test "$(cat inputs/core.commit)" = 'a286cbcf8e4adaed1624b4cb5b95498b6c388934'
+          gradle shadowJar --no-daemon
+          ls -l build/libs
+          cp build/libs/Slimefun-4.1.84.jar inputs/candidate.jar
+          cd inputs
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile("candidate.jar") as jar:
+              assert jar.testzip() is None
+              assert b"permitsNativeFuelTick" in jar.read("me/mrCookieSlime/Slimefun/Objects/SlimefunItem/abstractItems/AGenerator.class")
+              assert "io/github/thebusybiscuit/slimefun4/implementation/operations/FuelCheckpointHandoff.class" in jar.namelist()
+          PY
+          sha256sum candidate.jar core.commit | tee core-hashes.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: internal-guard-core
+          path: inputs/
+          retention-days: 2
+          if-no-files-found: error
+
+  addon:
+    if: github.repository == 'wickidcow/SF_UltimateGen' && github.ref == 'refs/heads/diag/native-fuel-admission'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.2'
+      - name: Test and reproduce one Java 21 pair against published v83
+        run: |
+          set -euo pipefail
+          mkdir -p inputs .deps
+          curl --fail --location --retry 3 --output .deps/Slimefun-Legacy.jar https://github.com/wickidcow/Slimefun-Legacy/releases/download/v4.1.83/Slimefun-Legacy4.1.83.jar
+          echo '1be90c31dd69f42c3508e81b5575d38c57cdc12a9aa03923cf4d6774d1dc5f73  .deps/Slimefun-Legacy.jar' | sha256sum -c -
+          cp .deps/Slimefun-Legacy.jar inputs/published.jar
+          gradle clean build runtimeProbeJar --no-daemon -PpaperApiVersion=1.21.11-R0.1-SNAPSHOT
+          cp build/libs/SF_UltimateGenerator3.0.0.jar build/runtime-probe/UltimateGeneratorsRuntimeProbe.jar inputs/
+          python3 - <<'PY'
+          import pathlib, zipfile
+          for path in pathlib.Path("inputs").glob("*.jar"):
+              if path.name == "published.jar":
+                  continue
+              with zipfile.ZipFile(path) as jar:
+                  assert jar.testzip() is None and len(jar.namelist()) == len(set(jar.namelist()))
+                  classes = [key for key in jar.namelist() if key.endswith(".class")]
+                  assert classes and all(int.from_bytes(jar.read(key)[6:8], "big") == 65 for key in classes)
+                  if path.name.startswith("SF_"):
+                      assert all(key.startswith("com/wickidcow/ultimategenerators/") and "/probe/" not in key for key in classes)
+                      assert b"folia-supported:" not in jar.read("plugin.yml")
+          PY
+          gradle clean build runtimeProbeJar --no-daemon --offline --no-build-cache --rerun-tasks -PpaperApiVersion=1.21.11-R0.1-SNAPSHOT
+          cmp inputs/SF_UltimateGenerator3.0.0.jar build/libs/SF_UltimateGenerator3.0.0.jar
+          cmp inputs/UltimateGeneratorsRuntimeProbe.jar build/runtime-probe/UltimateGeneratorsRuntimeProbe.jar
+          mkdir inputs/results
+          cp build/test-results/test/TEST-*.xml inputs/results/
+          (cd inputs && sha256sum *.jar | tee addon-hashes.txt)
+      - name: Check current stable API without changing the baseline JAR
+        run: gradle clean compileJava compileRuntimeProbe --no-daemon -PpaperApiVersion=26.3.build.273-stable
+      - uses: actions/upload-artifact@v7
+        with:
+          name: internal-guard-addon
+          path: inputs/
+          retention-days: 2
+          if-no-files-found: error
+
+  probe:
+    needs: [core, addon]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lane: paper-1.21.11
+            java: '21'
+          - lane: paper-26.3
+            java: '25'
+          - lane: paper-26.4
+            java: '25'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 8
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: internal-guard-addon
+          path: inputs
+      - uses: actions/download-artifact@v8
+        with:
+          name: internal-guard-core
+          path: inputs
+      - name: Exercise generator guards through all four isolated boots
+        run: |
+          set -euo pipefail
+          (cd inputs && sha256sum -c addon-hashes.txt core-hashes.txt)
+          python3 scripts/native_guard.py "${{ matrix.lane }}"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: guard-evidence-${{ matrix.lane }}
+          retention-days: 14
+          path: |
+            inputs/*-hashes.txt
+            inputs/core.commit
+            inputs/results/*.xml
+            compatibility/native-guard.json
+            build/guard-paper/*.console.log
+            build/guard-paper/storage-*.json
+            build/guard-paper/runtime-receipt.json
+            build/guard-paper/smoke-result.txt
