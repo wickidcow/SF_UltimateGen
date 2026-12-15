@@ -39,6 +39,9 @@ final class NativeRecoveryProbe {
     private static final Path IDENTITIES = Path.of("expected-fuel.tsv");
     private static final Path SUSPENDED = Path.of("suspended-fuel.tsv");
     private static final long CHARGE = 73L;
+    // Only the main thread of this disposable single-restart plugin touches these.
+    private static int lookups;
+    private static int writeAttempts;
 
     private record Case(boolean lava, boolean blocked) {
         String id() { return lava ? "SFUG_ENLARGED_LAVA_GENERATOR" : "SFUG_DRAGON_BREATH_GENERATOR"; }
@@ -143,10 +146,37 @@ final class NativeRecoveryProbe {
     }
 
     static boolean ready(World world) {
+        requireFixture(world);
+        boolean ready = true;
+        var controller = Slimefun.getDatabaseManager().getBlockDataController();
         for (var test : CASES) {
-            if (StorageCacheUtils.getBlock(test.location(world)) == null) return false;
+            var pos = test.location(world);
+            var owner = StorageCacheUtils.getBlock(pos);
+            if (owner == null) {
+                ready = false;
+            } else if (test.blocked() && !controller.isInventoryMutationBlocked(pos)) {
+                // Discover these two owners through normal cache misses. The
+                // other two take the lazy controller path at recovery time.
+                require(StorageCacheUtils.getMenu(pos) == null, "menu exposed before recovery");
+                ready = false;
+            }
         }
-        return true;
+        return ready;
+    }
+
+    private static void exerciseCache(AGenerator generator, Location pos, SlimefunBlockData owner) {
+        // Public location lookups must never expose the held balance or a menu.
+        for (int i = 0; i < 256; i++) {
+            require(generator.getChargeLong(pos) == 0, "offline charge became spendable");
+            require(StorageCacheUtils.getMenu(pos) == null, "offline menu became available");
+            lookups += 2;
+        }
+        generator.setCharge(pos, 0L);
+        generator.addCharge(pos, 7L);
+        generator.removeCharge(pos, 3L);
+        writeAttempts += 3;
+        require(StorageCacheUtils.getBlock(pos) == owner && !owner.isDataLoaded() && owner.getBlockMenu() == null
+                && generator.getMachineProcessor().getOperation(pos) == null, "cache access published an owner");
     }
 
     static void recover(RuntimeProbe plugin, World world, Runnable success,
@@ -167,6 +197,7 @@ final class NativeRecoveryProbe {
             var expected = new NativeFuelRecovery.Expected(UUID.fromString(fields[2]), UUID.fromString(fields[3]),
                     UUID.fromString(fields[4]), CHARGE);
             var outcome = NativeFuelRecovery.restoreAndSuspend(owner, generator, test.recipe(), expected);
+            exerciseCache(generator, pos, owner);
             pending.add(new Pending(test, owner, generator, expected, outcome));
         }
         CompletableFuture.allOf(pending.stream().map(Pending::outcome).toArray(CompletableFuture[]::new))
@@ -177,6 +208,46 @@ final class NativeRecoveryProbe {
                     }
                     try {
                         verify(world, pending);
+                        rejectStaleReplays(plugin, pending, success, failure);
+                    } catch (Throwable problem) {
+                        failure.accept(problem);
+                    }
+                }));
+    }
+
+    private static void rejectStaleReplays(RuntimeProbe plugin, List<Pending> pending, Runnable success,
+            java.util.function.Consumer<Throwable> failure) {
+        List<CompletableFuture<?>> replays = new ArrayList<>();
+        for (var request : pending) {
+            replays.add(NativeFuelRecovery.restoreAndSuspend(request.owner(), request.generator(),
+                    request.test().recipe(), request.expected()).handle((value, error) -> {
+                while (error instanceof java.util.concurrent.CompletionException && error.getCause() != null) {
+                    error = error.getCause();
+                }
+                require(value == null && error instanceof IllegalStateException
+                        && "Fuel ownership, progress revision or charge changed".equals(error.getMessage()),
+                        "stale revision was accepted or failed for an unrelated reason " + error);
+                return null;
+            }));
+        }
+        CompletableFuture.allOf(replays.toArray(CompletableFuture[]::new))
+                .whenComplete((ignored, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (error != null) {
+                        failure.accept(error);
+                        return;
+                    }
+                    try {
+                        for (var request : pending) {
+                            var pos = request.owner().getLocation();
+                            require(!request.owner().isDataLoaded() && StorageCacheUtils.getBlock(pos) == request.owner()
+                                    && request.owner().getBlockMenu() == null
+                                    && Slimefun.getDatabaseManager().getBlockDataController()
+                                            .isInventoryMutationBlocked(pos)
+                                    && request.generator().getMachineProcessor().getOperation(pos) == null,
+                                    "replay lifted a hold");
+                        }
+                        Bukkit.getLogger().info("SFUG_CACHE_GUARD PASS cases=" + pending.size()
+                                + " lookups=" + lookups + " writes=" + writeAttempts + " stale=" + replays.size());
                         success.run();
                     } catch (Throwable problem) {
                         failure.accept(problem);
@@ -192,6 +263,7 @@ final class NativeRecoveryProbe {
             var pos = test.location(world);
             var owner = request.owner();
             var result = Objects.requireNonNull(request.outcome().getNow(null));
+            exerciseCache(request.generator(), pos, owner);
             var observation = result.observed();
             require(!result.revision().equals(request.expected().revision()), "stale revision");
             require(observation.progress() == test.paid() && observation.remainingTicks() == test.total() - test.paid(),

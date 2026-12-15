@@ -42,9 +42,11 @@ def main(lane):
     restart = (work / "restart.console.log").read_text(errors="replace")
     assert restart.count("SFUG_CONTROLLER_SUSPEND PASS cases=4") == 1
     assert restart.count("SFUG_CONTROLLER_SUSPEND SFUG_") == 4
+    assert restart.count("SFUG_CACHE_GUARD PASS cases=4 lookups=4096 writes=24 stale=4") == 1
     for phase in ("first", "restart", "final"):
         assert receipt[f"controller_{phase}_sha256"] == paper_smoke.digest(work / f"controller-{phase}.json")
     proof = dict(scope="normal server DB, test-seeded active records, controller restore and suspension",
+                 cache=dict(lookups=4096, attempted_writes=24, stale_requests_refused=4),
                  core=lock["core"], source=source, lane=lane, addon=receipt["addon_sha256"],
                  restart_log=receipt["restart_log_sha256"], audits={
                      p: receipt[f"controller_{p}_sha256"] for p in ("first", "restart", "final")})

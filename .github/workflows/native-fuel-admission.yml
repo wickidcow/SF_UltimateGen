@@ -1,4 +1,4 @@
-name: Native fuel controller restart
+name: Native fuel recovery under cache load
 
 on:
   push:
@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: wickidcow/Slimefun-Legacy
-          ref: 5436810dc9a8b90b53c4aeac9f19c74e57386f0e
+          ref: da80d187ab8cbe374505376cd855cd6aa79d03d3
           persist-credentials: false
       - uses: actions/setup-java@v5
         with:
@@ -30,7 +30,7 @@ jobs:
           set -euo pipefail
           mkdir inputs
           git rev-parse HEAD > inputs/core.commit
-          test "$(cat inputs/core.commit)" = '5436810dc9a8b90b53c4aeac9f19c74e57386f0e'
+          test "$(cat inputs/core.commit)" = 'da80d187ab8cbe374505376cd855cd6aa79d03d3'
           gradle shadowJar --no-daemon
           ls -l build/libs
           cp build/libs/Slimefun-4.1.84.jar inputs/candidate.jar
