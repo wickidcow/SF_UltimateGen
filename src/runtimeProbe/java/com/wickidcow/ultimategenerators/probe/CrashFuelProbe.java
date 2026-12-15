@@ -33,6 +33,11 @@ final class CrashFuelProbe extends BukkitRunnable {
     private CompletableFuture<Void> bottleSave;
     private boolean opened;
     private boolean paused;
+    private boolean starPaused;
+    private boolean starRunning;
+    private int quiet;
+    private String dragonPayload;
+    private String starPayload;
     private int age;
     private int stable;
 
@@ -95,9 +100,11 @@ final class CrashFuelProbe extends BukkitRunnable {
 
     private void start() {
         var ticker = Slimefun.getTickerTask();
+        dragonPayload = source(190).getData("live-fuel-checkpoint");
+        starPayload = source(220).getData("live-fuel-checkpoint");
         for (int y : HEIGHTS) {
             baseline.put(y, balance(y));
-            boolean enable = y == 190 || y == 230 || (phase.equals("crash-recover") && (y == 210 || y == 250))
+            boolean enable = y == 190 || y == 220 || y == 230 || (phase.equals("crash-recover") && (y == 210 || y == 250))
                     || (phase.equals("crash-recheck") && y == 260);
             if (!enable) ticker.pauseMachineTicker(at(y, 0));
             require(operation(y) == null, "Unexpected initial operation " + y);
@@ -137,23 +144,41 @@ final class CrashFuelProbe extends BukkitRunnable {
         if (releaseBlocked(230, Material.GLASS_BOTTLE) && bottleSave == null) {
             bottleSave = Slimefun.getDatabaseManager().getBlockDataController().saveBlockInventoryAsync(source(230));
         }
-        if (!paused || bottleSave == null || !bottleSave.isDone()) return false;
+        int star = progress(220, 120, 64);
+        if (star == 125 && !starPaused) {
+            require(Slimefun.getTickerTask().pauseMachineTicker(at(220, 0)), "Could not pause star");
+            starPaused = true;
+        }
+        if (!paused || !starPaused || bottleSave == null || !bottleSave.isDone()) return false;
+        if (Objects.equals(dragonPayload, source(190).getData("live-fuel-checkpoint"))
+                || Objects.equals(starPayload, source(220).getData("live-fuel-checkpoint"))) return false;
+        if (!starRunning) {
+            if (++quiet < 35) return false;
+            require(Slimefun.getTickerTask().resumeMachineTicker(at(220, 0)), "Could not restart star");
+            starRunning = true;
+        }
+        if (star <= 125) return false;
+        require(star < 240, "Star burn not active at cut");
         bottleSave.join();
         require(now == 18 && returns(230, Material.GLASS_BOTTLE) == 1, "Wrong crash point");
         return true;
     }
 
     private boolean afterCrash() {
-        for (int y : new int[] {190, 230}) {
+        for (int y : new int[] {220, 230}) {
             require(source(y).getData("live-fuel-checkpoint") != null, "Missing held checkpoint " + y);
             require(operation(y) == null && balance(y) == baseline.get(y), "Replayed claimed fuel " + y);
         }
         require(returns(230, Material.GLASS_BOTTLE) == 1, "Persisted bottle missing or duplicated");
         if (phase.equals("crash-recover")) {
+            int dragon = progress(190, 18, 18);
             int lava = progress(210, 26, 10);
             return releaseBlocked(250, Material.BUCKET) && lava == 80 && operation(210) == null
+                    && dragon == 40 && operation(190) == null && returns(190, Material.GLASS_BOTTLE) == 1
                     && returns(210, Material.BUCKET) == 1;
         }
+        require(operation(190) == null && balance(190) == baseline.get(190)
+                && returns(190, Material.GLASS_BOTTLE) == 1, "Dragon payment or bottle replay");
         require(returns(210, Material.BUCKET) == 1 && returns(250, Material.BUCKET) == 1,
                 "Pending container changed on second restart");
         return progress(260, 2, 4) == 4 && operation(260) == null;
@@ -172,8 +197,12 @@ final class CrashFuelProbe extends BukkitRunnable {
                 stable = 0;
                 return;
             }
-            if (++stable < 35) return;
-            Slimefun.getTickerTask().pauseItemTicker(REGULATOR);
+            if (!phase.equals("crash-cut")) {
+                if (++stable < 35) return;
+                Slimefun.getTickerTask().pauseItemTicker(REGULATOR);
+            } else {
+                plugin.getLogger().info("SFUG_ACTIVE_CUT star=" + last.get(220));
+            }
             plugin.getLogger().info("SFUG_CRASH " + phase + " dragon=" + (balance(190) - baseline.get(190))
                     + " bottles=" + returns(230, Material.GLASS_BOTTLE) + " lava=" + (balance(210) - baseline.get(210))
                     + " bio=" + (balance(260) - baseline.get(260)));
